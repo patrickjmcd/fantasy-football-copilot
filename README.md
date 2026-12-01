@@ -243,6 +243,12 @@ Publish from this repo (reads `FF_WEB_TOKEN` from `.env`):
 .venv/bin/ff-publish pages/fh-fall-08/preview.html --league fh-fall-08 --kind preview --season 2026 --week 13
 ```
 
+Links unfurl in iMessage, Teams, Slack and the like: the server adds Open
+Graph tags to every page it serves (title, the page's headline as the
+description, and a share card). `ff-publish` renders each page's 1200x630
+card with headless Chrome (`FF_CHROME` to point at it) and uploads it next to
+the page; pages without a card use `static/og-card.png`.
+
 Run it locally:
 
 ```bash

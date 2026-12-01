@@ -3,6 +3,7 @@
 Layout under the data directory:
 
     <league>/<kind>/<season>-w<week>.html      e.g. espn/preview/2026-w13.html
+    <league>/<kind>/<season>-w<week>.png       its share card (optional)
 
 `league` is a short slug such as `espn` or `yahoo1`, and `kind` is `preview`
 (The Morning Line), `recap` (Roster Malpractice) or `playoffs` (The Bubble
@@ -122,6 +123,36 @@ class PageStore:
             raise
         return created
 
+    def _card_path(self, key: PageKey) -> Path:
+        return self._path(key).with_suffix(".png")
+
+    def put_card(self, key: PageKey, png: bytes) -> None:
+        """Store a page's share card (PNG) next to it, atomically."""
+        path = self._card_path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".upload-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(png)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+
+    def get_card(self, key: PageKey) -> bytes | None:
+        try:
+            return self._card_path(key).read_bytes()
+        except FileNotFoundError:
+            return None
+
+    def card_version(self, key: PageKey) -> int | None:
+        """The card's mtime, for cache-busting its URL; None if there is no card."""
+        try:
+            return int(self._card_path(key).stat().st_mtime)
+        except FileNotFoundError:
+            return None
+
     def get(self, key: PageKey) -> bytes | None:
         try:
             return self._path(key).read_bytes()
@@ -129,6 +160,7 @@ class PageStore:
             return None
 
     def delete(self, key: PageKey) -> bool:
+        self._card_path(key).unlink(missing_ok=True)
         try:
             self._path(key).unlink()
         except FileNotFoundError:

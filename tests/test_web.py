@@ -9,6 +9,7 @@ import urllib.request
 
 import pytest
 
+from fantasy_web import og
 from fantasy_web.publish import main as publish_main
 from fantasy_web.server import make_server
 from fantasy_web.store import InvalidKey, PageKey, PageStore
@@ -128,9 +129,12 @@ def test_publish_cli(server, tmp_path, monkeypatch, capsys):
     f = tmp_path / "p.html"
     f.write_bytes(page("CLI"))
     monkeypatch.setenv("FF_WEB_TOKEN", TOKEN)
+    monkeypatch.setattr(og, "render_png", lambda *a, **k: FAKE_PNG)
     args = ["--url", base, "--league", "yahoo1", "--kind", "recap", "--season", "2026", "--week", "5"]
     assert publish_main([str(f), *args]) == 0
-    assert f"{base}/yahoo1/recap/" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"{base}/yahoo1/recap/" in out and f"card:   {base}/yahoo1/recap/2026/5.png" in out
+    assert req(f"{base}/yahoo1/recap/2026/5.png", token=None)[1] == FAKE_PNG
     assert b"CLI" in req(f"{base}/yahoo1/recap/", token=None)[1]
     assert publish_main(["--delete", *args]) == 0
     monkeypatch.setenv("FF_WEB_TOKEN", "wrong")
@@ -157,3 +161,55 @@ def test_static_css_and_meta(server):
 
 
 CSS_MARK = b"/static/ff.css?v="
+
+
+FAKE_PNG = og.PNG_MAGIC + b"card"
+REPORT = (b'<!doctype html><html><head><meta charset="utf-8">'
+          b'<meta name="ff:league" content="FH Fall 08&#39;"><meta name="ff:accent" content="#e4572e">'
+          b'<title>The Bubble Watch: FH Fall 08&#39;</title></head><body>'
+          b'<section class="bc-lower"><div class="tab">Two chairs</div><div class="body">'
+          b'<h2>Gibb 67% &middot; Tets 31%</h2><p>The race is for spot 6.</p></div></section></body></html>')
+
+
+def test_link_preview_tags_and_cards(server):
+    base, _ = server
+    url = f"{base}/api/pages/fh/playoffs/2026/12"
+    assert req(f"{base}/api/cards/fh/playoffs/2026/12", "PUT", FAKE_PNG)[0] == 404  # page first
+    req(url, "PUT", REPORT)
+    body = req(f"{base}/fh/playoffs/", token=None)[1].decode()
+    assert '<meta property="og:title" content="The Bubble Watch: FH Fall 08&#x27;">' in body
+    assert '<meta property="og:description" content="Gibb 67% · Tets 31%. The race is for spot 6.">' in body
+    assert f'<meta property="og:url" content="{base}/fh/playoffs/">' in body
+    assert f'<meta property="og:image" content="{base}/static/og-card.png">' in body
+    assert body.count('property="og:title"') == 1 and body.index("og:title") < body.index("</head>")
+
+    assert req(f"{base}/api/cards/fh/playoffs/2026/12", "PUT", b"GIF89a")[0] == 400
+    assert req(f"{base}/api/cards/fh/playoffs/2026/12", "PUT", FAKE_PNG, token="nope")[0] == 401
+    status, raw, _ = req(f"{base}/api/cards/fh/playoffs/2026/12", "PUT", FAKE_PNG)
+    assert status == 200 and json.loads(raw)["card"] == "/fh/playoffs/2026/12.png"
+    body = req(f"{base}/fh/playoffs/2026/12/", token=None)[1].decode()
+    assert f'<meta property="og:image" content="{base}/fh/playoffs/2026/12.png?v=' in body
+    assert f'<meta property="og:url" content="{base}/fh/playoffs/2026/12/">' in body
+    status, png, headers = req(f"{base}/fh/playoffs/2026/12.png", token=None)
+    assert status == 200 and png == FAKE_PNG and headers["Content-Type"] == "image/png"
+
+    req(url, "DELETE")
+    assert req(f"{base}/fh/playoffs/2026/12.png", token=None)[0] == 404
+
+
+def test_preview_tags_on_site_pages_and_icons(server):
+    base, _ = server
+    req(f"{base}/api/pages/fh/recap/2026/1", "PUT", page("W1"))
+    for path in ("/", "/fh/"):
+        body = req(base + path, token=None)[1].decode()
+        assert f'<meta property="og:image" content="{base}/static/og-card.png">' in body
+        assert f'<meta property="og:url" content="{base}{path}">' in body
+    for path in ("/static/og-card.png", "/static/icon.png", "/favicon.ico"):
+        status, data, headers = req(base + path, token=None)
+        assert status == 200 and data.startswith(og.PNG_MAGIC) and headers["Content-Type"] == "image/png"
+
+
+def test_inject_keeps_existing_preview_tags():
+    own = b'<html><head><meta property="og:title" content="Mine"></head></html>'
+    assert og.inject(own, og.tags(title="x", desc="", url="u", image="i")) == own
+    assert og.inject(b"<p>no head</p>", "<meta>") == b"<p>no head</p>"

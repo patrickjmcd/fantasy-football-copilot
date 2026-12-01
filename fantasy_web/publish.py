@@ -3,6 +3,10 @@
     ff-publish page.html --league espn --kind preview --season 2026 --week 13
     ff-publish --delete --league espn --kind preview --season 2026 --week 13
 
+After the page, it renders the page's share card (the image link previews
+show) with headless Chrome and uploads it; --no-card skips that, and without
+Chrome the site's default card is used.
+
 Reads FF_WEB_URL (default https://ff.pmcd.dev) and FF_WEB_TOKEN from the
 environment or this repo's .env.
 """
@@ -37,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--season", required=True, type=int)
     ap.add_argument("--week", required=True, type=int)
     ap.add_argument("--delete", action="store_true", help="delete that week's page instead")
+    ap.add_argument("--no-card", action="store_true", help="don't render and upload a share card")
     ap.add_argument("--url", help=f"server base URL (default $FF_WEB_URL or {DEFAULT_URL})")
     args = ap.parse_args(argv)
 
@@ -59,14 +64,8 @@ def main(argv: list[str] | None = None) -> int:
     req.add_header("Authorization", f"Bearer {token}")
     req.add_header("User-Agent", "ff-publish")
 
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            result = json.loads(resp.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        print(f"{e.code} {e.reason}: {e.read().decode(errors='replace').strip()}", file=sys.stderr)
-        return 1
-    except urllib.error.URLError as e:
-        print(f"could not reach {base}: {e.reason}", file=sys.stderr)
+    result = _send(req, base)
+    if result is None:
         return 1
 
     if args.delete:
@@ -75,7 +74,37 @@ def main(argv: list[str] | None = None) -> int:
         print(f"week:   {base}{result['path']}")
         print(f"latest: {base}{result['latest_path']}"
               + ("" if result.get("is_latest") else "  (a newer week is still the latest)"))
+        if not args.no_card:
+            _publish_card(data, args, base, token)
     return 0
+
+
+def _send(req: urllib.request.Request, base: str) -> dict | None:
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        print(f"{e.code} {e.reason}: {e.read().decode(errors='replace').strip()}", file=sys.stderr)
+    except urllib.error.URLError as e:
+        print(f"could not reach {base}: {e.reason}", file=sys.stderr)
+    return None
+
+
+def _publish_card(page: bytes, args: argparse.Namespace, base: str, token: str) -> None:
+    from .og import render_card
+
+    png = render_card(page.decode("utf-8", "replace"), args.kind, args.season, args.week)
+    if png is None:
+        print("card:   skipped (no Chrome found; set FF_CHROME), using the default card", file=sys.stderr)
+        return
+    req = urllib.request.Request(f"{base}/api/cards/{args.league}/{args.kind}/{args.season}/{args.week}",
+                                 data=png, method="PUT")
+    req.add_header("Content-Type", "image/png")
+    req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("User-Agent", "ff-publish")
+    result = _send(req, base)
+    if result:
+        print(f"card:   {base}{result['card']}")
 
 
 if __name__ == "__main__":
