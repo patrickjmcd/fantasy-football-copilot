@@ -57,6 +57,10 @@
   }
 }
 
+/* Derived accents are recomputed wherever a page or card sets --accent;
+   a value computed on :root alone would keep the default accent. */
+body, .bc-league { --accent-deep: color-mix(in srgb, var(--accent) 70%, #000); }
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -194,10 +198,10 @@ table.bc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   font-size: 1.5rem; min-width: 56px; display: flex; align-items: center; justify-content: center; padding: 0 10px 0 6px;
   clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
 }
-.bc-card .name { padding: 10px 12px; flex: 1; min-width: 0; }
-.bc-card .name h3 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 1.25rem; line-height: 1.05; margin: 0; }
+.bc-card .name { padding: 10px 12px; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.bc-card .name h3 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 1.25rem; line-height: 1.05; margin: 0; text-wrap: balance; }
 .bc-card .name .sub { color: var(--muted); font-size: .85rem; margin-top: 2px; }
-.bc-card .pct { padding: 8px 14px; text-align: right; display: flex; flex-direction: column; justify-content: center; }
+.bc-card .pct { padding: 8px 14px; min-width: 6.2em; flex: none; text-align: right; display: flex; flex-direction: column; justify-content: center; }
 .bc-card .pct .n { font-family: var(--font-display); font-weight: 800; font-size: 1.9rem; line-height: 1; }
 .bc-card .pct .l { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; color: var(--muted); }
 .bc-card .stats { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
@@ -208,7 +212,7 @@ table.bc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .bc-card .stats .v { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; }
 .bc-card .body { padding: 12px 14px 14px; font-size: .96rem; line-height: 1.58; color: var(--text-2); }
 .bc-card .body b { color: var(--text); }
-.bc-card .left { padding: 0 14px 14px; font-size: .84rem; color: var(--muted); }
+.bc-card .left { padding: 0 14px 14px; align-self: end; font-size: .84rem; color: var(--muted); }
 .bc-card .left b { color: var(--text-2); font-weight: 600; }
 .bc-card .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 14px 0; }
 
@@ -222,6 +226,17 @@ table.bc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .bc-matchup .side .if b { color: var(--text); }
 .bc-matchup .side .score { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; }
 .bc-matchup p { margin: 0; padding: 10px 12px 12px; font-size: .92rem; color: var(--text-2); line-height: 1.5; }
+
+/* Even sizing: cards in the same row share their section heights (header,
+   stats, chips, body, footer), so one long team name doesn't knock the rest
+   of its row out of line. Card sections: .bc-card 5, .bc-matchup 4,
+   .bc-league 2. */
+@supports (grid-template-rows: subgrid) {
+  .bc-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
+  .bc-matchup { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+  .bc-matchup p { align-self: start; }
+  .bc-league { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+}
 
 /* long team names ("spBv1.0/jags/...") must wrap rather than overflow */
 .bc-card .name h3, .bc-matchup .side .t, .bc-table .team { overflow-wrap: anywhere; }
@@ -239,7 +254,8 @@ table.bc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .bc-league { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .bc-league .head { background: linear-gradient(100deg, var(--accent-deep), color-mix(in srgb, var(--accent) 48%, #000)); color: var(--accent-ink); padding: 14px 16px 12px; }
 .bc-league .head a { text-decoration: none; color: inherit; }
-.bc-league .head h2 { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 1.7rem; line-height: 1; margin: 0; }
+.bc-league .head h2 { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 1.7rem; line-height: 1; margin: 0; text-wrap: balance; }
+.bc-league .head { display: flex; flex-direction: column; justify-content: flex-end; }
 .bc-league .head .sub { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .1em; font-size: .8rem; opacity: .85; margin-top: 4px; }
 .bc-league ul { list-style: none; margin: 0; padding: 0; }
 .bc-league li { border-bottom: 1px solid var(--line); }

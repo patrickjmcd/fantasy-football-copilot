@@ -38,7 +38,7 @@ log = logging.getLogger("fantasy_web")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.css$")
 # Bump when ff.css changes so browsers drop their cached copy.
-CSS_VERSION = "1"
+CSS_VERSION = "2"
 CSS_HREF = f"/static/ff.css?v={CSS_VERSION}"
 DEFAULT_ACCENT = "#4c9aff"
 

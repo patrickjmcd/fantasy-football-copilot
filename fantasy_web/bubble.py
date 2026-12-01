@@ -22,6 +22,12 @@ def e(s):
     return html.escape(s, quote=False)
 
 
+def nm(s):
+    """A team name for display: escaped, with break points after slashes so
+    names like "spBv1.0/jags/superbowl/champ27" wrap at the slashes."""
+    return e(s).replace("/", "/<wbr>")
+
+
 def pct(p, clinched=False):
     if p >= 0.9995 and (p < 1 or not clinched):
         return "&gt;99.9%"
@@ -106,7 +112,7 @@ def render(cfg: dict) -> str:
         rows.append(
             f'<tr{" class=cut" if seed_now[n] == spots else ""}>'
             f'<td class="rank">{seed_now[n]}</td>'
-            f'<td class="team">{e(n)}{pts_tag(n)}{live_tag(n)}</td>'
+            f'<td class="team">{nm(n)}{pts_tag(n)}{live_tag(n)}</td>'
             f'<td class="num big">{rec(n)}</td>'
             f'<td><div class="{bar_cls}" role="img" aria-label="Playoff odds {pct(t.playoff_pct, cl)}">'
             f'<div class="track"><div class="fill" style="width:{fill:.1f}%"></div></div>'
@@ -145,7 +151,7 @@ def render(cfg: dict) -> str:
         cards.append(f"""
 <article class="bc-card">
   <div class="head"><div class="seed">{seed_now[n]}</div>
-    <div class="name"><h3>{e(n)}</h3><div class="sub">{rec(n)} &middot; seed {seed_now[n]} today{" &middot; Wk 12 live" if n in live else ""}</div></div>
+    <div class="name"><h3>{nm(n)}</h3><div class="sub">{rec(n)} &middot; seed {seed_now[n]} today{" &middot; Wk 12 live" if n in live else ""}</div></div>
     <div class="pct"><span class="n">{short_pct(t.playoff_pct, cl)}</span><span class="l">Playoffs</span></div></div>
   <div class="stats">{"".join(f'<div><span class="l">{l}</span><span class="v">{v}</span></div>' for l, v in stats)}</div>
   <div class="chips">{tier_chip(t)}{luck}</div>
@@ -159,8 +165,8 @@ def render(cfg: dict) -> str:
         games.append(f"""
 <article class="bc-matchup">
   <div class="wk"><span>Week {wk}</span><span>{rec(a)} vs {rec(b)}</span></div>
-  <div class="side"><span class="t">{e(a)}</span><span class="score">{short_pct(by[a].playoff_pct, by[a].status == "clinched")}</span></div>
-  <div class="side"><span class="t">{e(b)}</span><span class="score">{short_pct(by[b].playoff_pct, by[b].status == "clinched")}</span></div>
+  <div class="side"><span class="t">{nm(a)}</span><span class="score">{short_pct(by[a].playoff_pct, by[a].status == "clinched")}</span></div>
+  <div class="side"><span class="t">{nm(b)}</span><span class="score">{short_pct(by[b].playoff_pct, by[b].status == "clinched")}</span></div>
   <p>{note}</p>
 </article>""")
 
