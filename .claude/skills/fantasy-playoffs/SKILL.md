@@ -53,6 +53,14 @@ same way:
   points for (both platforms' default tiebreaker; check the league's
   settings if a league uses something else and say so on the page).
   Output per team: playoff %, bye %, average seed, projected final wins.
+- **Points-for spots**: some leagues give the last spot(s) to the highest
+  points for among teams that missed on record (input `points_spots`;
+  for ESPN, `ESPN_PLAYOFF_POINTS_SPOTS` in `.env`, or `--points-spots`).
+  The registry's Teams / Notes column says which leagues do; check it every
+  time, because it changes the whole race. Each team also gets a "via PF" %
+  (how often it got in through that spot). Byes still go to the top record
+  seeds. With a points spot, nobody is marked eliminated until the season
+  ends, because points for has no ceiling; say "dead in N of 20,000" instead.
 - **Clinched / Eliminated** come from a win-bounds check, not the
   simulation, so they're certain. A team at 0.0% that isn't marked
   eliminated still has a mathematical path; say so rather than calling it
@@ -136,7 +144,9 @@ Sections:
    a tier chip (`CLINCHED`, `LOCK` 90%+, `LIKELY` 65%+, `BUBBLE` 35%+,
    `LONG SHOT` 10%+, `ON LIFE SUPPORT` under 10%, `ELIMINATED`). Draw a cut
    line under the last playoff spot as it stands today (by current seed,
-   not by odds).
+   using `seed_order`, not by odds). In a points-spot league, tag the
+   points seed and add a "Via PF" column, and write the points race as its
+   own story (who leads it and by how much).
 4. **The Cases**: one card per team, 3–4 sentences, grounded in its numbers:
    how it got here (all-play vs. actual record, any luck), what's left
    (SOS, who it plays), and the verdict. Name the specific games that decide

@@ -197,7 +197,7 @@ def league_lineup_report(week: int = 0, vulgar: bool = False) -> str:
 
 
 @mcp.tool()
-def playoff_picture(sims: int = 20000) -> str:
+def playoff_picture(sims: int = 20000, points_spots: int = -1) -> str:
     """Playoff odds for every team in the league: record, points for, season
     and last-3-week scoring average, all-play record, luck, strength of the
     remaining schedule, projected final wins and seed, and the chance of
@@ -205,12 +205,17 @@ def playoff_picture(sims: int = 20000) -> str:
     remaining regular season. Teams are seeded by record, then points for.
 
     sims: number of simulated seasons (more is smoother, slower).
+    points_spots: playoff spots awarded to the highest points for among
+        teams that missed on record; -1 uses ESPN_PLAYOFF_POINTS_SPOTS.
     """
     data = client.get_playoff_inputs()
+    if points_spots >= 0:
+        data["points_spots"] = points_spots
     odds = playoff_odds(data, sims=sims)
     head = (f"Season {data['season']}, {data['weeks_played']} of {data['reg_season_weeks']} "
             f"regular-season weeks played, {len(data['remaining'])} games left.\n\n")
-    return head + format_playoff_table(odds, data["playoff_teams"], data["byes"])
+    return head + format_playoff_table(odds, data["playoff_teams"], data["byes"],
+                                       data["points_spots"])
 
 
 def main() -> None:

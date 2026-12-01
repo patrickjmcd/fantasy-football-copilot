@@ -512,6 +512,9 @@ def get_playoff_inputs() -> dict:
         "reg_season_weeks": reg,
         "playoff_teams": s.playoff_team_count,
         "byes": _ESPN_BYES.get(s.playoff_team_count, 0),
+        # League rule ESPN doesn't model: the last N spots go to the highest
+        # points for among teams that missed on record.
+        "points_spots": int(os.environ.get("ESPN_PLAYOFF_POINTS_SPOTS", "0")),
         "tiebreak": s.playoff_seed_tie_rule,
         "teams": teams,
         "remaining": remaining,

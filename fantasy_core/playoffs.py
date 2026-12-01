@@ -7,6 +7,8 @@ Yahoo from scraped standings/scoreboard pages, both as the same dict:
     {
       "playoff_teams": 6,            # how many make it
       "byes": 2,                     # top seeds that skip round 1 (0 if none)
+      "points_spots": 0,             # of those spots, how many go to the highest
+                                     # points for among teams that missed on record
       "reg_season_weeks": 14,
       "teams": [
         {"name": "Team A", "scores": [112.3, 98.1, ...],   # weeks played, in order
@@ -20,8 +22,13 @@ Yahoo from scraped standings/scoreboard pages, both as the same dict:
 `opponents` are given (derived from them). Without weekly `scores`, give
 `wins`, `losses`, `points_for` (and ideally `points_against`): the team's
 average is PF / games, its spread is the league-typical 18% of that, and
-all-play and last-3 form are left out (shown as unknown). Seeding is by record, then points for
-(the default tiebreaker on both ESPN and Yahoo).
+all-play and last-3 form are left out (shown as unknown).
+
+Seeding is by record, then points for (the default tiebreaker on both ESPN
+and Yahoo). With `points_spots: N`, the first `playoff_teams - N` spots go by
+record and the last N to the highest points for among everyone else (for
+example: top 5 by record, then the best-scoring remaining team is the 6
+seed). Byes always go to the top record seeds.
 
 A remaining game may carry `"winner": "<team>"` to ask "what if": it counts
 as a win for that team in every simulated season (see `swing`).
@@ -64,6 +71,7 @@ class TeamOdds:
     seed_pct: list[float] = field(default_factory=list)  # index 0 = 1st seed
     status: str = ""  # "clinched", "eliminated" or ""
     has_weekly: bool = True  # False: built from standings totals only
+    points_spot_pct: float = 0.0  # share of seasons it got in via the points-for spot
 
     @property
     def record(self) -> str:
@@ -99,16 +107,35 @@ def _record_from(team: dict, others: dict[str, list[float]]) -> tuple[float, flo
     return w, l, t
 
 
-def _clinch_status(name: str, wins: dict[str, float], left: dict[str, int], spots: int) -> str:
+def seed_order(wins: dict[str, float], pf: dict[str, float], spots: int, points_spots: int = 0) -> list[str]:
+    """Every team in seed order: record (then points for) for the first
+    `spots - points_spots` places, then the best points-for teams left over,
+    then everyone else by record."""
+    order = sorted(wins, key=lambda n: (wins[n], pf[n]), reverse=True)
+    if not points_spots:
+        return order
+    by_record = order[: spots - points_spots]
+    rest = order[spots - points_spots:]
+    by_points = sorted(rest, key=lambda n: pf[n], reverse=True)[:points_spots]
+    return by_record + by_points + [n for n in rest if n not in by_points]
+
+
+def _clinch_status(name: str, wins: dict[str, float], left: dict[str, int], spots: int,
+                   points_spots: int = 0, games_left: bool = True) -> str:
     """Conservative clinch/elimination from win bounds alone (ignores that
-    teams play each other, so it never claims more than is certain)."""
+    teams play each other, so it never claims more than is certain). A
+    points-for spot can't be ruled out while games remain, so with one a team
+    is only eliminated once the season is over."""
+    record_spots = spots - points_spots
     my_min, my_max = wins[name], wins[name] + left[name]
     others = [n for n in wins if n != name]
     can_reach_me = sum(1 for n in others if wins[n] + left[n] >= my_min)
-    if can_reach_me < spots:
+    if can_reach_me < record_spots:
         return "clinched"
     locked_above = sum(1 for n in others if wins[n] > my_max)
-    if locked_above >= spots:
+    if points_spots and games_left:
+        return ""  # points for is unbounded until the last game ends
+    if locked_above >= record_spots and not points_spots:
         return "eliminated"
     return ""
 
@@ -117,6 +144,9 @@ def playoff_odds(data: dict, sims: int = 20000, seed: int | None = None) -> list
     """Season summary and playoff odds for every team, best odds first."""
     spots = int(data["playoff_teams"])
     byes = int(data.get("byes", 0))
+    points_spots = int(data.get("points_spots", 0))
+    if not 0 <= points_spots <= spots or byes > spots - points_spots:
+        raise ValueError("points_spots/byes don't fit in playoff_teams")
     teams_in = data["teams"]
     have_scores = all(t.get("scores") for t in teams_in)
     if not have_scores:
@@ -203,11 +233,12 @@ def playoff_odds(data: dict, sims: int = 20000, seed: int | None = None) -> list
             left[a] -= 1
             left[b] -= 1
     for n in names:
-        teams[n].status = _clinch_status(n, base_wins, left, spots)
+        teams[n].status = _clinch_status(n, base_wins, left, spots, points_spots, any(left.values()))
 
     rng = random.Random(seed)
     made = {n: 0 for n in names}
     bye = {n: 0 for n in names}
+    via_pts = {n: 0 for n in names}
     seed_sum = {n: 0 for n in names}
     win_sum = {n: 0.0 for n in names}
     seed_count = {n: [0] * len(names) for n in names}
@@ -229,13 +260,15 @@ def playoff_odds(data: dict, sims: int = 20000, seed: int | None = None) -> list
                 wins[a] += 1
             else:
                 wins[b] += 1
-        order = sorted(names, key=lambda n: (wins[n], pf[n]), reverse=True)
+        order = seed_order(wins, pf, spots, points_spots)
         for i, n in enumerate(order):
             seed_count[n][i] += 1
             seed_sum[n] += i + 1
             win_sum[n] += wins[n]
             if i < spots:
                 made[n] += 1
+                if i >= spots - points_spots:
+                    via_pts[n] += 1
             if i < byes:
                 bye[n] += 1
 
@@ -243,6 +276,7 @@ def playoff_odds(data: dict, sims: int = 20000, seed: int | None = None) -> list
         t = teams[n]
         t.playoff_pct = made[n] / sims
         t.bye_pct = bye[n] / sims
+        t.points_spot_pct = via_pts[n] / sims
         t.avg_seed = seed_sum[n] / sims
         t.avg_final_wins = win_sum[n] / sims
         t.seed_pct = [c / sims for c in seed_count[n]]
@@ -291,7 +325,7 @@ def odds_tier(t: TeamOdds) -> str:
     return "ON LIFE SUPPORT"
 
 
-def format_playoff_table(odds: list[TeamOdds], spots: int, byes: int = 0) -> str:
+def format_playoff_table(odds: list[TeamOdds], spots: int, byes: int = 0, points_spots: int = 0) -> str:
     """Plain-text table for the CLI/MCP tool; the skill turns it into the page."""
     lines = [
         f"{'Team':<28} {'Rec':>7} {'PF':>8} {'Avg':>6} {'L3':>6} {'AllPlay':>8} "
@@ -307,7 +341,9 @@ def format_playoff_table(odds: list[TeamOdds], spots: int, byes: int = 0) -> str
             + f"{t.playoff_pct:8.1%}" + (f" {t.bye_pct:6.1%}" if byes else "") + f"  {odds_tier(t)}"
         )
     lines.append(
-        f"\n{spots} playoff spots" + (f", top {byes} get byes" if byes else "")
+        f"\n{spots} playoff spots" + (
+            f" ({spots - points_spots} by record, {points_spots} to the highest points for of the rest)"
+            if points_spots else "") + (f", top {byes} get byes" if byes else "")
         + ". SOS = average projected score of remaining opponents. Luck = actual wins"
         " minus expected (Pythagorean when points against is known, else all-play)."
     )

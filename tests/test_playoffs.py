@@ -83,3 +83,25 @@ def test_swing():
     assert sw["C"]["C"] == 1.0 and sw["C"]["B"] == 0.0
     with pytest.raises(ValueError):
         swing(league(), 5, "A", "B", sims=10)
+
+
+def test_points_spot():
+    from fantasy_core.playoffs import seed_order
+    wins = {"A": 9, "B": 8, "C": 6, "D": 6, "E": 3}
+    pf = {"A": 1400, "B": 1300, "C": 1200, "D": 1250, "E": 1500}
+    # Top 2 by record, then the best points for of the rest (E, at 3 wins).
+    assert seed_order(wins, pf, 3, 1) == ["A", "B", "E", "D", "C"]
+    assert seed_order(wins, pf, 3, 0)[:3] == ["A", "B", "D"]
+
+    data = league(remaining=False)
+    # Season over: A gets the record spot, then B has the most points left.
+    data["playoff_teams"], data["points_spots"] = 2, 1
+    odds = {t.name: t for t in playoff_odds(data, sims=50, seed=1)}
+    assert odds["A"].playoff_pct == 1.0
+    assert odds["B"].playoff_pct == 1.0 and odds["B"].points_spot_pct == 1.0
+    # With a points spot, D can't be called eliminated while games remain.
+    live = league()
+    live["points_spots"] = 1
+    assert {t.name: t for t in playoff_odds(live, sims=200, seed=1)}["D"].status == ""
+    with pytest.raises(ValueError):
+        playoff_odds(dict(live, points_spots=2), sims=10)  # byes=1 + 2 > 2 spots
