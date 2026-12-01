@@ -23,16 +23,16 @@ top-available-player data for this purpose and don't add this section back.
 every manager, not read privately — write and structure them that way:
 - No second person ("your team", "your lineup", "you"). Every team,
   including the user's, gets referred to by name only, in third person.
-- No highlighting the user's own team (the registry's "My Team Name"
-  column): no bold or accented row, no `class="me"`, no "(you)" marker, no
-  pinning it to the top, in any table, ranking or card.
-- No structural favoritism toward it either: don't give it extra depth (a
-  player-level stat list, say) that other teams in the same section don't
-  also get.
-  The one legitimate exception is the Game of the Week pick, which is
-  chosen by projected spread and gets full detail regardless of which two
-  teams are in it — that's a function of the matchup, not of whose team it
-  is.
+- Don't visually highlight the user's own team (the registry's "My Team
+  Name" column): no bold or accented row, no `class="me"`, no "(you)"
+  marker, no pinning it to the top. It sits in tables and rankings exactly
+  like every other team.
+- Cover the whole league: every matchup and every team gets real
+  attention. Never cut detail from the user's own matchup card to even
+  things out. If one card has a player-level breakdown, bring the others
+  up to it where the data allows, rather than stripping that one down.
+  The Game of the Week is picked by projected spread and gets full detail
+  whichever two teams are in it.
 
 ## League registry
 

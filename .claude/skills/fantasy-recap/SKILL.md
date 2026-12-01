@@ -15,12 +15,13 @@ mismanagement (ESPN only — see scope note below), and graded transactions.
 Companion piece to `fantasy-preview` (forward-looking, same leagues).
 
 **Audience is the league, not the user.** Same rule as `fantasy-preview`:
-these pages get shared with every manager. Refer to every team by name, in
-third person (no "you"/"your"). Never highlight the user's own team (the
-registry's "My Team Name" column): no bold or accented row and no
-`class="me"` in the docket or Power Rankings, no "(you)" marker, no pinning
-it to the top. Grade its lineup and moves at the same depth and with the
-same bite as everyone else's.
+these pages get shared with every manager, so cover every team in the
+league. Refer to every team by name, in third person (no "you"/"your").
+Don't visually highlight the user's own team (the registry's "My Team
+Name" column): no bold or accented row and no `class="me"` in the docket
+or Power Rankings, no "(you)" marker, no pinning it to the top. Never cut
+content about it to even things out; grade its lineup and moves like
+everyone else's.
 
 ## League registry
 
