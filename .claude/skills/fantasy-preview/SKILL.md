@@ -43,8 +43,8 @@ ff.pmcd.dev, so it's the one name for a league everywhere. The three
 leagues this skill always operates on:
 
 - **`fh-fall-08`** (FH Fall 08') — ESPN, via MCP tools (`.env` `ESPN_LEAGUE_ID`/`ESPN_TEAM_ID`).
-- **`bwdg`** (BWDG Boolean Brigade) and **`mcdonagh`** (McDonagh Football
-  League) — Yahoo, via claude-in-chrome browser scraping (no API access).
+- **`bwdg-boolean-brigade`** and **`mcdonagh-football-league`**
+  — Yahoo, via claude-in-chrome browser scraping (no API access).
 
 Never rename an ID: it would start a new archive on the site and break the
 shared links. A new league gets a new ID built the same way (lowercase,
@@ -72,8 +72,8 @@ league's page to a local HTML file (keep the working copies in
 .venv/bin/ff-publish pages/fh-fall-08/preview.html --league fh-fall-08 --kind preview --season 2026 --week <N>
 ```
 
-`--league` is the league ID from the registry (`fh-fall-08`, `bwdg`,
-`mcdonagh`). Each upload is stored per week, and the
+`--league` is the league ID from the registry (`fh-fall-08`, `bwdg-boolean-brigade`,
+`mcdonagh-football-league`). Each upload is stored per week, and the
 newest week is always served at the stable link
 `https://ff.pmcd.dev/<league>/preview/`. That's the link to share,
 and it doesn't change week to week. Past weeks stay at
@@ -176,7 +176,7 @@ for series identity (same fonts: Special Elite display, Source Serif 4 body,
 JetBrains Mono data/labels; same dark-first noir-newsprint palette structure)
 but give each league its own accent color so they're visually distinct at a
 glance — accent colors per league are listed in `fantasy-leagues.local.md`
-(fh-fall-08: rust-red, bwdg: teal-green, mcdonagh: purple as of this writing). Keep
+(fh-fall-08: rust-red, bwdg-boolean-brigade: teal-green, mcdonagh-football-league: purple as of this writing). Keep
 each league's accent consistent week to week.
 
 Sections, in order:

@@ -16,7 +16,7 @@ Companion piece to `fantasy-preview` (forward-looking, same leagues).
 
 ## League registry
 
-Same three leagues as `fantasy-preview` (`fh-fall-08`, `bwdg`, `mcdonagh`) — see that
+Same three leagues as `fantasy-preview` (`fh-fall-08`, `bwdg-boolean-brigade`, `mcdonagh-football-league`) — see that
 skill's League registry section for the full explanation. Real IDs, team
 IDs, display names and tone live in
 `.claude/skills/fantasy-leagues.local.md` (gitignored, never committed).
