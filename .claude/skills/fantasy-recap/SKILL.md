@@ -32,7 +32,8 @@ IDs, display names and tone live in
 Repeated here because it's the thing most likely to get missed: **check each
 league's tone before writing a word** — `reserved` leagues (dial it back, no
 profanity, nothing personal) vs. `uncensored` (full roast voice, profanity OK
-when grounded in real numbers).
+when grounded in real numbers). The tone steers the writing only: never print it on the page (no
+"Uncensored" or "Reserved" in the masthead or anywhere else).
 
 ## Publishing — the fantasy pages server (ff.pmcd.dev), not artifacts
 

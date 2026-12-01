@@ -57,6 +57,8 @@ Each league has a **tone**: `uncensored` (full roast voice, profanity OK when
 grounded in real numbers) or `reserved` (dial it back — wit and light snark
 fine, no profanity, nothing personal). Always check the local file's tone
 value per league before writing a word of prose for that league.
+The tone steers the writing only: never print it on the page (no
+"Uncensored" or "Reserved" in the masthead or anywhere else).
 
 If `.claude/skills/fantasy-leagues.local.md` doesn't exist (fresh clone, new
 machine), ask the user for each league's name (for its ID), platform, platform

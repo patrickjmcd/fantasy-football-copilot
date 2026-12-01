@@ -33,6 +33,8 @@ display names and tone live in `.claude/skills/fantasy-leagues.local.md`
 (gitignored, never committed). **Check each league's tone before writing a
 word**: `reserved` (wit and light snark, no profanity, nothing personal) or
 `uncensored` (full roast voice, profanity fine when the numbers earn it).
+The tone steers the writing only: never print it on the page (no
+"Uncensored" or "Reserved" in the masthead or anywhere else).
 
 ## The numbers: `ff-playoff-odds`
 
