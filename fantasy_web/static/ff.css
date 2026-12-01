@@ -239,7 +239,8 @@ table.bc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 }
 
 /* long team names ("spBv1.0/jags/...") must wrap rather than overflow */
-.bc-card .name h3, .bc-matchup .side .t, .bc-table .team { overflow-wrap: anywhere; }
+.bc-card .name h3, .bc-matchup .side .t { overflow-wrap: anywhere; }
+.bc-table .team { overflow-wrap: break-word; min-width: 7.5em; }
 
 /* --- simple link lists (site index) ----------------------------------------- */
 .bc-list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -272,11 +273,18 @@ table.bc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+@media (max-width: 860px) {
+  .bc-board .wide { display: none; }
+}
+@media (max-width: 560px) {
+  .bar { min-width: 0; }
+  .bar .track { display: none; }
+}
 @media (max-width: 640px) {
   .bc-table .wide { display: none; }
   .bc-table th, .bc-table td { padding: 8px 8px; }
   .bc-table .team { font-size: 1rem; }
-  .bar { min-width: 110px; gap: 6px; }
+  .bar { gap: 6px; }
   .bar .val { font-size: 1rem; min-width: 3.2em; }
   .bc-section { flex-wrap: wrap; }
   .bc-section .note { margin-left: 0; text-align: left; }
@@ -284,6 +292,8 @@ table.bc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 }
 @media (max-width: 420px) {
   .bc-table .xwide { display: none; }
+  .bc-table th, .bc-table td { padding: 8px 6px; }
+  .bc-table .big { font-size: 1.1rem; }
   .bc-cards, .bc-matchups { grid-template-columns: 1fr; }
 }
 @media print {

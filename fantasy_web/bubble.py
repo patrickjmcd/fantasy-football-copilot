@@ -118,12 +118,12 @@ def render(cfg: dict) -> str:
             f'<div class="track"><div class="fill" style="width:{fill:.1f}%"></div></div>'
             f'<span class="val">{short_pct(t.playoff_pct, cl)}</span></div></td>'
             + (f'<td class="num">{short_pct(t.bye_pct) if t.bye_pct else "&ndash;"}</td>' if byes else "")
-            + f'<td>{tier_chip(t)}</td>'
+            + f'<td class="xwide">{tier_chip(t)}</td>'
             f'<td class="num wide">{t.all_play}</td>'
             f'<td class="num wide">{t.luck:+.1f}</td>'
             f'<td class="num wide">{f"{t.remaining_opp_mean:.1f}" if t.remaining_opp_mean else "&ndash;"}</td>'
-            f'<td class="num xwide">{t.points_for:.1f}</td>'
-            + (f'<td class="num xwide">{short_pct(t.points_spot_pct) if t.points_spot_pct else "&ndash;"}</td>' if pts else "")
+            f'<td class="num wide">{t.points_for:.1f}</td>'
+            + (f'<td class="num wide">{short_pct(t.points_spot_pct) if t.points_spot_pct else "&ndash;"}</td>' if pts else "")
             + "</tr>"
         )
         if seed_now[n] == spots:
@@ -131,10 +131,10 @@ def render(cfg: dict) -> str:
             rows.append(f'<tr class="cut-label"><td colspan="{ncols}"><span>Playoff line</span></td></tr>')
     head = ('<tr><th>#</th><th>Team</th><th class="num">Rec</th><th>Playoffs</th>'
             + ('<th class="num">Bye</th>' if byes else "")
-            + '<th>Tier</th><th class="num wide">All-Play</th><th class="num wide">Luck</th>'
+            + '<th class="xwide">Tier</th><th class="num wide">All-Play</th><th class="num wide">Luck</th>'
             '<th class="num wide">SOS</th>'
-            f'<th class="num xwide">{cfg.get("pf_label", "PF")}</th>'
-            + ('<th class="num xwide">Via PF</th>' if pts else "") + "</tr>")
+            f'<th class="num wide">{cfg.get("pf_label", "PF")}</th>'
+            + ('<th class="num wide">Via PF</th>' if pts else "") + "</tr>")
 
     # --- cards -------------------------------------------------------------------
     cards = []
@@ -191,7 +191,7 @@ def render(cfg: dict) -> str:
 
 <div class="bc-section"><h2>The Board</h2><span class="note">All {len(odds)} teams, seeded as of today</span></div>
 <div class="bc-table-wrap">
-<table class="bc-table">
+<table class="bc-table bc-board">
 <caption>{cfg['rules_caption']}</caption>
 <thead>{head}</thead>
 <tbody>
