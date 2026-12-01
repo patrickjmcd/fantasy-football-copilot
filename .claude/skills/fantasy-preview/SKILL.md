@@ -208,7 +208,7 @@ Sections, in order:
    in the report (don't repeat a stale narrative from a previous, cruder
    version of this section — recompute fresh every week).
    This section is pure standings arithmetic (record + points-for/against),
-   so it's safe to publish even though these artifacts are league-visible —
+   so it's safe to publish even though these pages are league-visible —
    it never tips off a roster move or available player the way a
    waiver-watch section would (see the "No Waiver Watch" note above — don't
    blur that line by sneaking player-level detail into this section).
