@@ -16,12 +16,12 @@ Companion piece to `fantasy-preview` (forward-looking, same leagues).
 
 ## League registry
 
-Same three slots as `fantasy-preview` (`espn`, `yahoo1`, `yahoo2`) — see that
+Same three leagues as `fantasy-preview` (`fh-fall-08`, `bwdg`, `mcdonagh`) — see that
 skill's League registry section for the full explanation. Real IDs, team
 IDs, display names and tone live in
 `.claude/skills/fantasy-leagues.local.md` (gitignored, never committed).
 Repeated here because it's the thing most likely to get missed: **check each
-slot's tone before writing a word** — `reserved` slots (dial it back, no
+league's tone before writing a word** — `reserved` leagues (dial it back, no
 profanity, nothing personal) vs. `uncensored` (full roast voice, profanity OK
 when grounded in real numbers).
 
@@ -155,7 +155,7 @@ Sections — **same structure for Yahoo and ESPN now**, matching the existing
 "Roster Malpractice" page:
 1. Masthead.
 2. "Dipshit of the Week" banner (worst points-left-on-bench, ideally in a
-   loss) — for a `reserved`-tone slot, rename to something cleaner like
+   loss) — for a `reserved`-tone league, rename to something cleaner like
    "Lineup of the Week (the bad kind)" per the tone rule, same
    content.
 3. Flip-note: every "would have won with the optimal lineup" case in the
@@ -208,7 +208,7 @@ to drop when spinning up a new league's file from an existing one).
 
 ## Tone calibration reminder
 
-Ground every line in a real number from that week's data. Check each slot's
+Ground every line in a real number from that week's data. Check each league's
 tone in `fantasy-leagues.local.md` before writing: `reserved` stays
 clean-ish, no profanity; `uncensored` can run hot, profanity fine, as long as
 it's earned by the numbers.

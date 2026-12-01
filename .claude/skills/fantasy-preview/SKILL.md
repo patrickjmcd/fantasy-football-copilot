@@ -36,21 +36,28 @@ every manager, not read privately — write and structure them that way:
 Real league IDs, team IDs, display names and tone
 live in `.claude/skills/fantasy-leagues.local.md` — **gitignored, never
 committed**, so this skill file stays shareable without leaking anyone's
-private league data. Read that file first; it defines three slots this skill
-always operates on:
+private league data. Read that file first. It has one entry per league,
+keyed by the **league ID**: the league's name as a lowercase slug. The same
+ID is the `--league` value for `ff-publish` and the league's URL on
+ff.pmcd.dev, so it's the one name for a league everywhere. The three
+leagues this skill always operates on:
 
-- **`espn`** — the ESPN league, via MCP tools (`.env` `ESPN_LEAGUE_ID`/`ESPN_TEAM_ID`).
-- **`yahoo1`** and **`yahoo2`** — two Yahoo leagues, via claude-in-chrome
-  browser scraping (no API access).
+- **`fh-fall-08`** (FH Fall 08') — ESPN, via MCP tools (`.env` `ESPN_LEAGUE_ID`/`ESPN_TEAM_ID`).
+- **`bwdg`** (BWDG Boolean Brigade) and **`mcdonagh`** (McDonagh Football
+  League) — Yahoo, via claude-in-chrome browser scraping (no API access).
 
-Each slot has a **tone**: `uncensored` (full roast voice, profanity OK when
+Never rename an ID: it would start a new archive on the site and break the
+shared links. A new league gets a new ID built the same way (lowercase,
+letters/digits/dashes, at most 32 characters).
+
+Each league has a **tone**: `uncensored` (full roast voice, profanity OK when
 grounded in real numbers) or `reserved` (dial it back — wit and light snark
 fine, no profanity, nothing personal). Always check the local file's tone
-value per slot before writing a word of prose for that league.
+value per league before writing a word of prose for that league.
 
 If `.claude/skills/fantasy-leagues.local.md` doesn't exist (fresh clone, new
-machine), ask the user for each slot's platform, league ID, their team ID,
-league display name, team count/ruleset notes, and tone, then create the file
+machine), ask the user for each league's name (for its ID), platform, platform
+league ID, their team ID, display name, team count/ruleset notes, and tone, then create the file
 from their answers using the template at its bottom — don't guess or invent
 IDs.
 
@@ -65,10 +72,8 @@ league's page to a local HTML file (keep the working copies in
 .venv/bin/ff-publish pages/fh-fall-08/preview.html --league fh-fall-08 --kind preview --season 2026 --week <N>
 ```
 
-`--league` is the league's public URL slug, not the slot name: `fh-fall-08`,
-`mcdonagh` and `bwdg` (lowercase name, dashes). Record it per slot in
-`fantasy-leagues.local.md` as `web_slug` and reuse it every week, because
-changing it starts a new archive. Each upload is stored per week, and the
+`--league` is the league ID from the registry (`fh-fall-08`, `bwdg`,
+`mcdonagh`). Each upload is stored per week, and the
 newest week is always served at the stable link
 `https://ff.pmcd.dev/<league>/preview/`. That's the link to share,
 and it doesn't change week to week. Past weeks stay at
@@ -170,8 +175,8 @@ Reuse the established "Morning Line" visual system across all three editions
 for series identity (same fonts: Special Elite display, Source Serif 4 body,
 JetBrains Mono data/labels; same dark-first noir-newsprint palette structure)
 but give each league its own accent color so they're visually distinct at a
-glance — accent colors per slot are listed in `fantasy-leagues.local.md`
-(espn: rust-red, yahoo1: teal-green, yahoo2: purple as of this writing). Keep
+glance — accent colors per league are listed in `fantasy-leagues.local.md`
+(fh-fall-08: rust-red, bwdg: teal-green, mcdonagh: purple as of this writing). Keep
 each league's accent consistent week to week.
 
 Sections, in order:
@@ -244,6 +249,6 @@ the same every week, then give the user the `latest` link it prints.
 
 Ground every line in a real number from this week's data — never fabricate a
 stat, a grade, or a "started X over Y" claim you didn't actually verify.
-Check each slot's tone in `fantasy-leagues.local.md` before writing: a
-`reserved` slot stays clean-ish and playful over profane; only an
-`uncensored` slot can run hot.
+Check each league's tone in `fantasy-leagues.local.md` before writing: a
+`reserved` league stays clean-ish and playful over profane; only an
+`uncensored` league can run hot.
