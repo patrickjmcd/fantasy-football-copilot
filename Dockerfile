@@ -1,6 +1,6 @@
 # Fantasy pages web server (fantasy_web). Stdlib only: no pip install needed,
 # so the image is just Python plus one package directory.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
