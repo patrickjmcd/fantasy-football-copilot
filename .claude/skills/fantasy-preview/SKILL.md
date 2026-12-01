@@ -23,9 +23,12 @@ top-available-player data for this purpose and don't add this section back.
 every manager, not read privately — write and structure them that way:
 - No second person ("your team", "your lineup", "you"). Every team,
   including the user's, gets referred to by name only, in third person.
-- No structural favoritism toward the user's own team (currently "Paddy's
-  Pub" in both Yahoo leagues) — don't give it extra depth (a player-level
-  stat list, say) that other teams in the same section don't also get.
+- No highlighting the user's own team (the registry's "My Team Name"
+  column): no bold or accented row, no `class="me"`, no "(you)" marker, no
+  pinning it to the top, in any table, ranking or card.
+- No structural favoritism toward it either: don't give it extra depth (a
+  player-level stat list, say) that other teams in the same section don't
+  also get.
   The one legitimate exception is the Game of the Week pick, which is
   chosen by projected spread and gets full detail regardless of which two
   teams are in it — that's a function of the matchup, not of whose team it
