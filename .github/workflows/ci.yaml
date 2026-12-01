@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run -p 3.12 --extra dev --extra all pytest -q
+
+  # PRs: build the fantasy pages image without pushing.
+  image-check:
+    if: github.event_name == 'pull_request'
+    needs: test
+    uses: patrickjmcd/workflows/.github/workflows/docker-image.yml@v1
+    permissions:
+      contents: read
+      packages: write
+    with:
+      push: false
+
+  # main + short-SHA tags (the k8s-argo HomelabApp pins the SHA).
+  image:
+    if: github.event_name == 'push'
+    needs: test
+    uses: patrickjmcd/workflows/.github/workflows/docker-image.yml@v1
+    permissions:
+      contents: read
+      packages: write

@@ -1,7 +1,7 @@
 ---
 name: fantasy-preview
 description: >
-  Generate this week's "The Morning Line" fantasy football preview artifact for
+  Generate this week's "The Morning Line" fantasy football preview page for
   all three of the user's leagues (one ESPN via MCP tools, two Yahoo via
   claude-in-chrome browser scraping). Use when the user asks for a weekly
   preview, matchup forecast, "the line", or to update/refresh the Morning Line
@@ -10,16 +10,16 @@ description: >
 
 # Fantasy Football Weekly Preview ("The Morning Line")
 
-Produces a forward-looking preview artifact per league: projected matchup
+Produces a forward-looking preview page per league: projected matchup
 spreads, per-matchup breakdowns, and current waiver-wire activity. Companion
 piece to the `fantasy-recap` skill (that one looks backward at the completed
 week; this one looks forward at the upcoming one).
 
-**No "Waiver Watch" section** — the user doesn't want these artifacts
+**No "Waiver Watch" section** — the user doesn't want these pages
 surfacing good available players to the rest of the league. Don't pull
 top-available-player data for this purpose and don't add this section back.
 
-**Audience is the league, not the user.** These artifacts get shared with
+**Audience is the league, not the user.** These pages get shared with
 every manager, not read privately — write and structure them that way:
 - No second person ("your team", "your lineup", "you"). Every team,
   including the user's, gets referred to by name only, in third person.
@@ -33,7 +33,7 @@ every manager, not read privately — write and structure them that way:
 
 ## League registry
 
-Real league IDs, team IDs, display names, tone, and canonical artifact URLs
+Real league IDs, team IDs, display names and tone
 live in `.claude/skills/fantasy-leagues.local.md` — **gitignored, never
 committed**, so this skill file stays shareable without leaking anyone's
 private league data. Read that file first; it defines three slots this skill
@@ -54,16 +54,29 @@ league display name, team count/ruleset notes, and tone, then create the file
 from their answers using the template at its bottom — don't guess or invent
 IDs.
 
-## Canonical artifact URLs — redeploy in place, do not create new artifacts
+## Publishing — the fantasy pages server (ff.pmcd.dev), not artifacts
 
-Publish with `url:` set to the value from `fantasy-leagues.local.md` for that
-slot, so the link stays stable week over week. Read the artifact first
-(`action: "read"`) if you need to see the current content before editing,
-then republish the same file path with the same `url`.
+Pages are served by this repo's own web server (`fantasy_web/`, deployed on
+the homelab at **https://ff.pmcd.dev**), not by Claude artifacts. Write each
+league's page to a local HTML file (keep the working copies in
+`pages/<slot>/<kind>.html`, which is gitignored), then upload it:
 
-If a URL there is stale (deleted, or `read` fails), ask the user before
-creating a fresh one — don't silently fork a new artifact and lose the old
-link. Update `fantasy-leagues.local.md` with any new URL immediately.
+```
+.venv/bin/ff-publish pages/espn/preview.html --league espn --kind preview --season 2026 --week <N>
+```
+
+The slot name (`espn`, `yahoo1`, `yahoo2`) is the `--league` slug. Each
+upload is stored per week, and the newest week is always served at the
+stable link `https://ff.pmcd.dev/<slot>/preview/`. That's the link to share,
+and it doesn't change week to week. Past weeks stay at
+`/<slot>/preview/<season>/<week>/`. Re-running `ff-publish` for the same week
+replaces that week's page. `ff-publish` reads `FF_WEB_TOKEN` (and optionally
+`FF_WEB_URL`) from `.env`; if it's missing, ask the user for it rather than
+skipping the upload. The page's `<title>` is what the site index shows, so
+give every page a descriptive one (league name, edition, week).
+
+Pages must be self-contained HTML (inline CSS/JS; web fonts from a CDN are
+fine). The site is public but `noindex`, so treat it like a shared link.
 
 ## Step 1 — ESPN league (MCP tools + direct client script)
 
@@ -147,7 +160,7 @@ Load browser tools if deferred: `ToolSearch`
    full lineups for games that don't need them.
 6. Close any tab you opened with `tabs_close_mcp` when done with that league.
 
-## Step 3 — Build the artifact
+## Step 3 — Build and publish the page
 
 Reuse the established "Morning Line" visual system across all three editions
 for series identity (same fonts: Special Elite display, Source Serif 4 body,
@@ -206,9 +219,9 @@ Sections, in order:
 8. Footer with a data-source/scope caveat (Yahoo editions: no VOR grading,
    scraped from the site not the API) and the spread-band legend.
 
-Before writing code, run `Skill("artifact-design")` if it hasn't loaded this
-session, and load `artifact-capabilities` only if you're adding a capability
-(not needed for this static weekly report).
+These are plain static HTML pages: no artifact runtime or capabilities. The
+`artifact-design` skill is still useful as general design guidance if it's
+available, but nothing here needs the Artifact tool.
 
 **Mobile sizing, learned the hard way**: don't give `table.line` / `table.wire`
 a `min-width` above ~420–480px — anything higher (600–640px, which is what
@@ -220,8 +233,8 @@ unspaced team/manager names otherwise blow out the cell), and add a
 table.wire td{padding:7px 8px; font-size:.78rem} }` block so the table itself
 shrinks rather than relying purely on the horizontal-scroll wrapper.
 
-Publish each file with `Artifact` using its canonical `url` from the table
-above so the link stays the same every week.
+Publish each file with `ff-publish` (see Publishing above) so the link stays
+the same every week, then give the user the `latest` link it prints.
 
 ## Tone calibration reminder
 

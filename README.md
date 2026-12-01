@@ -10,7 +10,8 @@ fantasy_core/     # the "brain": models, value-based drafting, tiers, roster nee
 mcp_yahoo/        # Yahoo Fantasy API (official OAuth2) -> MCP tools
 mcp_espn/         # ESPN Fantasy API (unofficial, cookie auth) -> MCP tools
 mcp_mock/         # local mock-draft simulator (snake + auction) -> MCP tools
-tests/            # tests for the shared brain and simulator (no credentials needed)
+fantasy_web/      # web server for the weekly preview/recap pages (ff.pmcd.dev)
+tests/            # tests for the shared brain, simulator and web server (no credentials needed)
 ```
 
 Both **snake and auction** drafts are supported. In an auction the tools switch
@@ -205,6 +206,41 @@ Once connected, on draft night just ask Claude things like:
 > *"Recommend a pick — balanced strategy."*
 > *"Best available RBs?"*
 > *"Show me the WR tiers."*
+
+## Weekly pages web server (`fantasy_web`)
+
+The `fantasy-preview` and `fantasy-recap` skills write one HTML page per
+league per week. `fantasy_web` serves them (stdlib Python, no dependencies),
+deployed on the homelab at <https://ff.pmcd.dev> via k8s-argo `apps/fantasy-web`.
+
+| Route | |
+|---|---|
+| `GET /` | index of every league and its latest pages |
+| `GET /<league>/` | that league's editions and full archive |
+| `GET /<league>/<kind>/` | newest page — the stable link to share |
+| `GET /<league>/<kind>/<season>/<week>/` | a specific week |
+| `GET /api/pages` | JSON list |
+| `PUT` / `DELETE /api/pages/<league>/<kind>/<season>/<week>` | upload (HTML body) / remove; needs `Authorization: Bearer $FF_WEB_TOKEN` |
+
+`kind` is `preview` (The Morning Line) or `recap` (Roster Malpractice). Reads
+are public (with `noindex`); writes need the token, and with no token set the
+server is read-only. Pages are stored under `DATA_DIR` as
+`<league>/<kind>/<season>-w<week>.html`.
+
+Publish from this repo (reads `FF_WEB_TOKEN` from `.env`):
+
+```bash
+.venv/bin/ff-publish pages/espn/preview.html --league espn --kind preview --season 2026 --week 13
+```
+
+Run it locally:
+
+```bash
+FF_WEB_TOKEN=dev DATA_DIR=./site-data .venv/bin/fantasy-web   # http://localhost:8080
+```
+
+CI builds `ghcr.io/patrickjmcd/fantasy-football-copilot` on every push to
+`main` (short-SHA tags); bump the tag in k8s-argo `apps/fantasy-web` to deploy.
 
 ## How the recommendations work
 

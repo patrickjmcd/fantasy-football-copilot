@@ -1,7 +1,7 @@
 ---
 name: fantasy-recap
 description: >
-  Generate the "Roster Malpractice" weekly recap artifact for a completed
+  Generate the "Roster Malpractice" weekly recap page for a completed
   week, for all three of the user's fantasy football leagues (one ESPN via
   MCP tools, two Yahoo via claude-in-chrome browser scraping). Use when the
   user asks for a weekly recap, results writeup, "who screwed up this week",
@@ -18,18 +18,24 @@ Companion piece to `fantasy-preview` (forward-looking, same leagues).
 
 Same three slots as `fantasy-preview` (`espn`, `yahoo1`, `yahoo2`) — see that
 skill's League registry section for the full explanation. Real IDs, team
-IDs, display names, tone, and canonical artifact URLs live in
+IDs, display names and tone live in
 `.claude/skills/fantasy-leagues.local.md` (gitignored, never committed).
 Repeated here because it's the thing most likely to get missed: **check each
 slot's tone before writing a word** — `reserved` slots (dial it back, no
 profanity, nothing personal) vs. `uncensored` (full roast voice, profanity OK
 when grounded in real numbers).
 
-## Canonical artifact URLs — redeploy in place, do not create new artifacts
+## Publishing — the fantasy pages server (ff.pmcd.dev), not artifacts
 
-Use the "Recap" column of the URL table in `fantasy-leagues.local.md`. If a
-URL there is stale (deleted, or `read` fails), ask the user before forking a
-new artifact, and update the local file with any new URL immediately.
+Same as `fantasy-preview`'s Publishing section, with `--kind recap` and the
+week being recapped (the completed week, not the upcoming one):
+
+```
+.venv/bin/ff-publish pages/espn/recap.html --league espn --kind recap --season 2026 --week <completed week>
+```
+
+The stable link to share is `https://ff.pmcd.dev/<slot>/recap/`; past weeks
+stay at `/<slot>/recap/<season>/<week>/`.
 
 ## Scope: Yahoo CAN do full league-wide lineup grading — use the right URL
 
@@ -138,7 +144,7 @@ Load browser tools if deferred (same set as `fantasy-preview`).
    in `fantasy-preview`.
 5. Close tabs when done with that league.
 
-## Step 3 — Build the artifact
+## Step 3 — Build and publish the page
 
 Same "Roster Malpractice" visual system as the existing ESPN edition (dark
 newsprint/docket aesthetic, Special Elite + Source Serif 4 + JetBrains Mono),
@@ -146,7 +152,7 @@ same per-league accent colors as `fantasy-preview` uses for that league, for
 visual continuity between a league's preview and recap editions.
 
 Sections — **same structure for Yahoo and ESPN now**, matching the existing
-"Roster Malpractice" artifact:
+"Roster Malpractice" page:
 1. Masthead.
 2. "Dipshit of the Week" banner (worst points-left-on-bench, ideally in a
    loss) — for a `reserved`-tone slot, rename to something cleaner like
@@ -185,10 +191,10 @@ session, it's fine to grade only some teams — but say so plainly in the
 docket/footer (e.g. "ungraded — bench data not pulled this round") rather
 than inventing numbers for a team you didn't actually fetch.
 
-Run `Skill("artifact-design")` first if not already loaded this session.
-Publish with the canonical `url` so each league's recap link stays stable
-week over week; after the first Yahoo publish, update this file's URL table
-above with the new links.
+Plain static HTML, no artifact runtime (`artifact-design` is still fine as
+design guidance if available). Publish with `ff-publish --kind recap` so each
+league's recap link (`https://ff.pmcd.dev/<slot>/recap/`) stays stable week
+over week, then give the user the `latest` link it prints.
 
 **Mobile sizing, learned the hard way**: keep `table.docket`'s `min-width`
 around 480px, not 560–640px — real phones run 360–430px wide, and anything

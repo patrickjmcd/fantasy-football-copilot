@@ -12,3 +12,7 @@ build/
 token.json
 private.json
 *.local.md
+
+# fantasy_web: local page drafts and the dev server data dir
+pages/
+site-data/
