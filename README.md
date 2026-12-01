@@ -52,6 +52,29 @@ In an **auction** draft, `recommend_pick` returns targets with a par dollar valu
 and a suggested max bid, and `draft_status` reports your remaining budget, open
 roster spots, and current max bid.
 
+## In-season: waiver wire
+
+Once your draft is done, both servers also expose tools for weekly roster
+management, using your live team (not draft picks) as the source of truth:
+
+- **`my_roster`** — your current starters/bench and remaining starting-lineup
+  needs, reflecting waiver adds/drops and trades since draft day.
+- **`waiver_targets`** — ranked free-agent / waiver-eligible pickups: value
+  over your bench, positional need, and (ESPN) usage trending up (percent
+  started outpacing percent rostered). Strategies: `bpa`, `need`, or
+  `balanced` (default).
+- **`drop_candidates`** — your worst bench players, to pair with a pickup.
+
+**ESPN** has been verified against a real live league. **Yahoo's** equivalents
+are implemented but unverified — they were written while the Yahoo app used
+here couldn't authenticate (`"This application is not authorized to perform
+this action"`; check the app's *Fantasy Sports: Read* permission at
+<https://developer.yahoo.com/apps/> and re-run `python -m mcp_yahoo.auth` if
+needed). In particular, `get_current_free_agents` uses yfpy's low-level
+`query()` with Yahoo's documented `players;status=A` filter since yfpy has no
+dedicated free-agent method — confirm this returns the expected pool before
+trusting `waiver_targets`/`drop_candidates` on Yahoo for a real add/drop.
+
 ## Testing with a mock draft
 
 **Heads up:** ESPN and Yahoo mock-draft *rooms* are ephemeral practice lobbies

@@ -9,12 +9,16 @@ from __future__ import annotations
 
 from mcp.server.fastmcp import FastMCP
 
-from fantasy_core import recommend
+from fantasy_core import drop_candidates as compute_drop_candidates
+from fantasy_core import recommend, recommend_waivers
 from fantasy_core.present import (
     format_draft_summary,
+    format_drop_candidates,
     format_player,
     format_recommendations,
+    format_roster,
     format_tiers,
+    format_waiver_targets,
 )
 
 from . import client
@@ -60,6 +64,52 @@ def position_tiers(position: str, limit: int = 60) -> str:
     so you can see when a talent cliff is coming."""
     players = client.get_available_players(position=position, limit=limit)
     return format_tiers(players)
+
+
+@mcp.tool()
+def my_roster() -> str:
+    """Your current Yahoo roster (live team state, not draft picks) and
+    remaining starting-lineup needs."""
+    roster, settings, _ = client.get_current_roster()
+    return format_roster(roster, settings)
+
+
+@mcp.tool()
+def waiver_targets(position: str = "", strategy: str = "balanced", limit: int = 10) -> str:
+    """Recommend free agents / waiver-eligible players worth adding from your
+    Yahoo league.
+
+    strategy: "bpa" (best player available), "need" (weight roster holes), or
+    "balanced" (default). Yahoo does not expose season projections, so
+    recommendations fall back to preseason rank/ADP, positional need, and
+    ownership trends, same as recommend_pick during a draft.
+    """
+    roster, settings, num_teams = client.get_current_roster()
+    free_agents = client.get_current_free_agents(position=position or None, limit=150)
+    targets = recommend_waivers(
+        roster,
+        free_agents,
+        settings,
+        num_teams=num_teams or 10,
+        strategy=strategy,
+        limit=limit,
+    )
+    return format_waiver_targets(targets)
+
+
+@mcp.tool()
+def drop_candidates(limit: int = 5) -> str:
+    """Your worst bench players -- who to cut to make room for a waiver add."""
+    roster, settings, num_teams = client.get_current_roster()
+    free_agents = client.get_current_free_agents(limit=150)
+    candidates = compute_drop_candidates(
+        roster,
+        settings,
+        num_teams=num_teams or 10,
+        limit=limit,
+        league_pool=roster + free_agents,
+    )
+    return format_drop_candidates(candidates)
 
 
 def main() -> None:

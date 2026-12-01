@@ -234,3 +234,66 @@ def get_available_players(position: str | None = None, limit: int = 50) -> list[
         want = Position.normalize(position)
         players = [p for p in players if p.position == want]
     return players[:limit]
+
+
+def get_current_roster() -> tuple[list[Player], RosterSettings, int]:
+    """Your current roster (live team state, not draft picks), the league's
+    roster settings, and the number of teams -- everything the waiver-wire
+    advisor needs.
+
+    NOTE: unverified against a live league -- YAHOO_TEAM_ID / auth was broken
+    (Yahoo returning "not authorized") when this was written, blocking a live
+    test. Verify against a real league before trusting this for a real add/drop.
+    """
+    query = _query()
+    settings = _roster_settings(query)
+    team_id = os.environ.get("YAHOO_TEAM_ID", "")
+    if not team_id:
+        raise RuntimeError("YAHOO_TEAM_ID is not set")
+    roster = query.get_team_roster_by_week(team_id)
+    players = [_to_player(p) for p in roster.players]
+    num_teams = _num_teams(query)
+    return players, settings, num_teams
+
+
+def get_current_free_agents(position: str | None = None, limit: int = 50) -> list[Player]:
+    """Free agents and waiver-eligible players from the live league (unlike
+    ``get_available_players``, which is draft-results-derived and goes stale
+    the moment anyone makes a waiver move).
+
+    Uses Yahoo's documented ``players;status=A`` filter (A = FA + waivers) via
+    yfpy's low-level ``query()``, since yfpy has no dedicated free-agent
+    method. NOTE: unverified -- Yahoo auth was broken when this was written
+    (see get_current_roster), so this filter's behavior against a real league
+    has not been confirmed. If it doesn't behave as expected, fall back to
+    computing available = all league players minus the union of every team's
+    current roster.
+    """
+    query = _query()
+    league_key = query.get_league_key()
+    page = 25
+    fetch_target = max(limit * 3, 100)
+    players: list[Player] = []
+    start = 0
+    while len(players) < fetch_target:
+        try:
+            raw = query.query(
+                f"https://fantasysports.yahooapis.com/fantasy/v2/league/{league_key}/players;"
+                f"status=A;start={start};count={page}",
+                ["league", "players"],
+            )
+        except Exception:
+            break
+        batch = raw if isinstance(raw, list) else [raw] if raw else []
+        if not batch:
+            break
+        players.extend(_to_player(p) for p in batch)
+        if len(batch) < page:
+            break
+        start += page
+
+    if position:
+        want = Position.normalize(position)
+        players = [p for p in players if p.position == want]
+    players.sort(key=lambda p: (p.overall_rank or p.adp or 1e9))
+    return players[:limit]

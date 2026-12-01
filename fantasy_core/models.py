@@ -59,6 +59,10 @@ class Player:
     projected_points: float | None = None
     # Percent of leagues where the player is rostered (0-100).
     percent_rostered: float | None = None
+    # Percent of leagues where the player is started (0-100), when the
+    # platform provides it. Rising faster than percent_rostered is a signal
+    # a player's usage is trending up ahead of the broader market.
+    percent_started: float | None = None
     # Bye week, when the platform provides it.
     bye_week: int | None = None
     # Platform's own overall rank for the player (1 = best), if provided.
@@ -194,3 +198,91 @@ class DraftState:
             if slot + 1 == my_slot:
                 return offset
         return None
+
+
+# Platform lineup-slot labels that mean "not started" rather than a real
+# starting slot.
+BENCH_SLOTS = {"BE", "IR"}
+
+
+@dataclass
+class WeeklyPlayerResult:
+    """One roster spot's actual performance for a single scored week."""
+
+    player: Player
+    # Platform's own lineup-slot label for where this player actually sat,
+    # e.g. "RB", "FLEX", "BE" -- not necessarily the player's natural position.
+    slot: str
+    points: float = 0.0
+    projected_points: float = 0.0
+
+    @property
+    def started(self) -> bool:
+        return self.slot.upper() not in BENCH_SLOTS
+
+
+@dataclass
+class WeeklyRecap:
+    """A scored week's matchup for one team: final score plus the full
+    roster's box score (starters and bench)."""
+
+    week: int
+    team_name: str
+    score: float
+    opponent_name: str
+    opponent_score: float
+    results: list[WeeklyPlayerResult] = field(default_factory=list)
+
+    @property
+    def won(self) -> bool:
+        return self.score > self.opponent_score
+
+    @property
+    def starters(self) -> list[WeeklyPlayerResult]:
+        return [r for r in self.results if r.started]
+
+    @property
+    def bench(self) -> list[WeeklyPlayerResult]:
+        return [r for r in self.results if not r.started]
+
+
+@dataclass
+class RosterMove:
+    """One leg of a transaction: adding or dropping a single player."""
+
+    type: str  # "add" | "drop"
+    player: Player
+    bid_amount: int | None = None
+
+
+@dataclass
+class Transaction:
+    """One executed transaction for a team -- a waiver/free-agent claim (its
+    paired add and/or drop), a failed waiver bid, or one team's side of a
+    trade. ``moves`` holds every player leg that happened together so a
+    grader can value the swap as a whole rather than each leg in isolation.
+    """
+
+    team_name: str
+    kind: str  # "waiver" | "failed_waiver" | "trade"
+    moves: list[RosterMove] = field(default_factory=list)
+
+    @property
+    def adds(self) -> list[RosterMove]:
+        return [m for m in self.moves if m.type == "add"]
+
+    @property
+    def drops(self) -> list[RosterMove]:
+        return [m for m in self.moves if m.type == "drop"]
+
+
+@dataclass
+class TeamTransactions:
+    """A team's transactions for a single scored week."""
+
+    team_name: str
+    transactions: list[Transaction] = field(default_factory=list)
+
+    @property
+    def all_moves(self) -> list[RosterMove]:
+        return [m for t in self.transactions for m in t.moves]

@@ -11,10 +11,25 @@ description: >
 # Fantasy Football Weekly Preview ("The Morning Line")
 
 Produces a forward-looking preview artifact per league: projected matchup
-spreads, per-matchup breakdowns, current waiver-wire activity, and a "Waiver
-Watch" of top available players. Companion piece to the `fantasy-recap` skill
-(that one looks backward at the completed week; this one looks forward at the
-upcoming one).
+spreads, per-matchup breakdowns, and current waiver-wire activity. Companion
+piece to the `fantasy-recap` skill (that one looks backward at the completed
+week; this one looks forward at the upcoming one).
+
+**No "Waiver Watch" section** — the user doesn't want these artifacts
+surfacing good available players to the rest of the league. Don't pull
+top-available-player data for this purpose and don't add this section back.
+
+**Audience is the league, not the user.** These artifacts get shared with
+every manager, not read privately — write and structure them that way:
+- No second person ("your team", "your lineup", "you"). Every team,
+  including the user's, gets referred to by name only, in third person.
+- No structural favoritism toward the user's own team (currently "Paddy's
+  Pub" in both Yahoo leagues) — don't give it extra depth (a player-level
+  stat list, say) that other teams in the same section don't also get.
+  The one legitimate exception is the Game of the Week pick, which is
+  chosen by projected spread and gets full detail regardless of which two
+  teams are in it — that's a function of the matchup, not of whose team it
+  is.
 
 ## League registry
 
@@ -71,12 +86,14 @@ link. Update `fantasy-leagues.local.md` with any new URL immediately.
    `client.get_transaction_value_levels`, `client.get_all_team_rosters`, and
    `fantasy_core.grade_transaction` (mirrors what `week_transactions` MCP tool
    does, but grab the raw `TransactionGrade.reasons` for prose).
-4. Pull Waiver Watch via `client.get_available_players(position=<pos>, limit=6)`
-   for QB/RB/WR/TE.
-5. Rank all matchups by projected margin ascending; band spreads as: `<3`
+4. Rank all matchups by projected margin ascending; band spreads as: `<3`
    TOSS-UP, `3–6` LEAN, `6–10` COMFORTABLE, `>10` LOPSIDED (use a 4th band
    only if margins actually exceed 10; a 3-band system is fine for a tighter
    week).
+5. Pull full-league standings (every team's W-L-T, PF, PA) for the Power
+   Rankings section (see Step 3) — `league.teams` from the connected `League`
+   object already carries `.wins`/`.losses`/`.points_for`/`.points_against`
+   per team; no extra MCP call needed.
 
 ## Step 2 — Yahoo leagues (claude-in-chrome, repeat per league)
 
@@ -91,27 +108,43 @@ Load browser tools if deferred: `ToolSearch`
 2. This single page gives you, in one shot:
    - **All matchups for the current week** with projected totals per side
      (pre-kickoff — actual points show as 0.00 until games start).
-   - **Full standings**: W-L-T, PF, PA, Streak, season waiver-move count.
-   - **Recent Transactions** (last ~5 — thin; see step 3 for the full log).
+   - **Full standings**: W-L-T, PF, PA, Streak, season waiver-move count —
+     this is also the full-league data source for the Power Rankings
+     section (see Step 3), so there's no separate pull needed for it.
+   - **Recent Transactions** (last ~5 — too thin to build the Wire section
+     from; it cuts off mid-week and will silently drop a manager's moves
+     that happen to fall just past the 5th slot. Always use step 3 instead).
 3. Navigate to `https://football.fantasysports.yahoo.com/f1/<league_id>/transactions`
-   for the complete recent transaction list (typically the last ~9). Yahoo
-   doesn't expose a VOR/replacement-level grade like the ESPN pipeline does —
-   write qualitative "take" commentary per move instead, grounded in name
-   recognition and roster fit you can infer (e.g. "cut a clear starter for a
-   questionable bench piece"). Never invent a numeric grade for Yahoo moves.
-4. Navigate to `https://football.fantasysports.yahoo.com/f1/<league_id>/players?status=A&sort=AR`
-   for the available-player pool sorted by Yahoo's overall rank. Pull the
-   top few per position (QB/RB/WR/TE — RB pool in the 12-team IDP league runs
-   very thin, worth flagging explicitly if so) for Waiver Watch. Rows show
-   rank, weekly proj points, and `% Ros`; a `W (date)` roster-status tag means
-   the player is on post-drop waivers until that date, not yet a true free
-   agent — mention that explicitly for anyone flagged this way.
-5. For your own team's matchup with full starter-by-starter detail, navigate
-   to `https://football.fantasysports.yahoo.com/f1/<league_id>/<my_team_id>/matchup`.
-   Other matchups only need the league-home totals — don't burn extra page
-   loads pulling every team's full lineup; a team-level narrative built from
-   standings (record, PF/PA, streak) plus any transactions found in step 3 is
-   the right level of depth for a weekly preview.
+   for the real transaction log (paginates 25 at a time — "Previous
+   25/Next 25" — pull enough pages to cover back through the cutoff below).
+   **Include every transaction from every team back to a clear date
+   cutoff** (the last time this preview ran for this league, or — if
+   unknown — back through the last ~5 days of waiver activity), not just
+   the first N rows. A single team can easily have 2-3 moves logged within
+   minutes of each other (overnight waiver processing); the goal is every
+   team that transacted, with every move each one made, not a fixed row
+   count. Before writing the Wire table, count distinct teams in your pulled
+   data and sanity-check that against the standings page's own "Moves"
+   column for each team — if a team's move count looks right there but
+   isn't represented at all in what you're about to write, you've truncated
+   too early. Yahoo doesn't expose a VOR/replacement-level grade like the
+   ESPN pipeline does — write qualitative "take" commentary per move
+   instead, grounded in name recognition and roster fit you can infer (e.g.
+   "cut a clear starter for a questionable bench piece"). Never invent a
+   numeric grade for Yahoo moves.
+4. For the Game of the Week's matchup only (closest projected spread, picked
+   in Step 3 — not necessarily the user's own team), pull full
+   starter-by-starter detail by navigating to
+   `https://football.fantasysports.yahoo.com/f1/<league_id>/matchup?week=<N>&mid1=<teamA>&mid2=<teamB>`
+   (query-param form, works for any two teams in the league — see
+   `fantasy-recap`'s scope note for why the `<league_id>/<team_id>/matchup`
+   path form is a dead end that always resolves to the user's own team
+   regardless of the id given, so don't use that form here). Get team ids
+   once from the league home page's team-name links (see `fantasy-recap`).
+   Every other matchup gets the same team-level prose-note treatment, built
+   from standings and transactions — no stat list, regardless of whether
+   the user's own team is playing in it. Don't burn extra page loads pulling
+   full lineups for games that don't need them.
 6. Close any tab you opened with `tabs_close_mcp` when done with that league.
 
 ## Step 3 — Build the artifact
@@ -132,12 +165,44 @@ Sections, in order:
    something worth tracking (a repeated past mistake, a hot roster).
 4. "The Line" table — all matchups ranked tightest-spread-first, with a
    TOSS-UP/LEAN/COMFORTABLE(/LOPSIDED) read chip.
-5. "Matchup Files" — one card per game. Two-column sides where you have
-   player-level detail (ESPN: every game; Yahoo: your own game only, others
-   get a prose note per side instead of a stat list).
-6. Wire/transactions section — ESPN gets real letter grades; Yahoo gets
-   qualitative takes.
-7. "Waiver Watch" grid by position.
+5. "Power Rankings — Full League" — every team, ranked by standings, with
+   columns Record / PF / PA / **Pyth. W** / **Luck**. Use the standard
+   Pythagorean win expectation (exponent 2, the common fantasy-football
+   convention — NFL itself uses ~2.37, but 2 is simpler and standard for
+   fantasy):
+   ```
+   exp_win_pct = PF**2 / (PF**2 + PA**2)
+   exp_wins    = exp_win_pct * games_played
+   luck        = actual_wins - exp_wins
+   ```
+   Show `exp_wins` rounded to 1 decimal in the "Pyth. W" column. Show `luck`
+   rounded to 1 decimal, signed, in the "Luck" chip (reuse `.read-chip`):
+   `read-LUCKY` (green/`.grade-a`) when `luck >= 0.5`, `read-UNLUCKY`
+   (red/`.grade-f`) when `luck <= -0.5`, otherwise `read-NEUT` (muted) — show
+   the actual number in every chip, not a bare word, so the table stays
+   honest about magnitude. Lead the section with a one-sentence `flip-note`
+   naming the standout case(s) by their actual luck value — pick whichever
+   teams the numbers actually flag, third person, same as every other team
+   in the report (don't repeat a stale narrative from a previous, cruder
+   version of this section — recompute fresh every week).
+   This section is pure standings arithmetic (record + points-for/against),
+   so it's safe to publish even though these artifacts are league-visible —
+   it never tips off a roster move or available player the way a
+   waiver-watch section would (see the "No Waiver Watch" note above — don't
+   blur that line by sneaking player-level detail into this section).
+6. "Matchup Files" — one card per game. Two-column sides where you have
+   player-level detail (ESPN: every game; Yahoo: only the Game of the Week
+   gets a stat list — every other matchup gets a prose note per side,
+   regardless of whether the user's own team is in it). Write each side's
+   "moves this week" note from the same transaction data that feeds the
+   Wire section (item 7) — build them from one shared data pull, not two
+   separate passes, or they will drift out of sync (a team's card saying
+   "no moves this week" while the Wire table lists three for that same
+   team is exactly the kind of bug a reader will catch immediately).
+7. Wire/transactions section — ESPN gets real letter grades; Yahoo gets
+   qualitative takes. See Step 2 item 3 for how to pull the complete list
+   — don't silently truncate to whatever a thin "recent transactions"
+   widget happens to show.
 8. Footer with a data-source/scope caveat (Yahoo editions: no VOR grading,
    scraped from the site not the API) and the spread-band legend.
 

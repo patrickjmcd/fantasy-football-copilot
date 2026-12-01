@@ -158,7 +158,25 @@ Sections — **same structure for Yahoo and ESPN now**, matching the existing
    grade chip, optimal total, points left on bench.
 5. Case Files — one card per team, 2–4 sentences, real numbers (who started
    over whom, points lost), grade stamp.
-6. Standings snapshot.
+6. "Power Rankings — Full League" — same section as `fantasy-preview` uses
+   (not just a plain standings table): every team, ranked by standings, with
+   columns Record / PF / PA / **Pyth. W** / **Luck**. Use the standard
+   Pythagorean win expectation (exponent 2):
+   ```
+   exp_win_pct = PF**2 / (PF**2 + PA**2)
+   exp_wins    = exp_win_pct * games_played
+   luck        = actual_wins - exp_wins
+   ```
+   Show `exp_wins` rounded to 1 decimal in the "Pyth. W" column. Show `luck`
+   rounded to 1 decimal, signed, in the "Luck" chip (reuse `.read-chip` /
+   `.read-LUCKY` / `.read-UNLUCKY` / `.read-NEUT` from the preview's CSS —
+   copy those three rules into the recap's `<style>` block if building a
+   league's recap file from scratch): `read-LUCKY` when `luck >= 0.5`,
+   `read-UNLUCKY` when `luck <= -0.5`, otherwise `read-NEUT`. Lead with a
+   flip-note naming the standout luck case(s) by their actual value, same as
+   the preview's version of this section — recompute fresh every week, don't
+   carry over a stale narrative. `league.teams` (or the Yahoo standings page)
+   already carries wins/losses/PF/PA; no extra pull needed.
 7. Footer noting the actual scope gap (transaction VOR grading, ESPN only)
    and crediting the data source (Yahoo: pulled per-matchup, no API).
 
