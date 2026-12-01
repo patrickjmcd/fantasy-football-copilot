@@ -230,7 +230,7 @@ server is read-only. Pages are stored under `DATA_DIR` as
 Publish from this repo (reads `FF_WEB_TOKEN` from `.env`):
 
 ```bash
-.venv/bin/ff-publish pages/espn/preview.html --league espn --kind preview --season 2026 --week 13
+.venv/bin/ff-publish pages/fh-fall-08/preview.html --league fh-fall-08 --kind preview --season 2026 --week 13
 ```
 
 Run it locally:

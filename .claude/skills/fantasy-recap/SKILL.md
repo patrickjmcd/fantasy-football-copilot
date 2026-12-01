@@ -31,11 +31,11 @@ Same as `fantasy-preview`'s Publishing section, with `--kind recap` and the
 week being recapped (the completed week, not the upcoming one):
 
 ```
-.venv/bin/ff-publish pages/espn/recap.html --league espn --kind recap --season 2026 --week <completed week>
+.venv/bin/ff-publish pages/fh-fall-08/recap.html --league fh-fall-08 --kind recap --season 2026 --week <completed week>
 ```
 
-The stable link to share is `https://ff.pmcd.dev/<slot>/recap/`; past weeks
-stay at `/<slot>/recap/<season>/<week>/`.
+The stable link to share is `https://ff.pmcd.dev/<league>/recap/`; past weeks
+stay at `/<league>/recap/<season>/<week>/`.
 
 ## Scope: Yahoo CAN do full league-wide lineup grading — use the right URL
 
@@ -193,7 +193,7 @@ than inventing numbers for a team you didn't actually fetch.
 
 Plain static HTML, no artifact runtime (`artifact-design` is still fine as
 design guidance if available). Publish with `ff-publish --kind recap` so each
-league's recap link (`https://ff.pmcd.dev/<slot>/recap/`) stays stable week
+league's recap link (`https://ff.pmcd.dev/<league>/recap/`) stays stable week
 over week, then give the user the `latest` link it prints.
 
 **Mobile sizing, learned the hard way**: keep `table.docket`'s `min-width`

@@ -59,17 +59,21 @@ IDs.
 Pages are served by this repo's own web server (`fantasy_web/`, deployed on
 the homelab at **https://ff.pmcd.dev**), not by Claude artifacts. Write each
 league's page to a local HTML file (keep the working copies in
-`pages/<slot>/<kind>.html`, which is gitignored), then upload it:
+`pages/<league>/<kind>.html`, which is gitignored), then upload it:
 
 ```
-.venv/bin/ff-publish pages/espn/preview.html --league espn --kind preview --season 2026 --week <N>
+.venv/bin/ff-publish pages/fh-fall-08/preview.html --league fh-fall-08 --kind preview --season 2026 --week <N>
 ```
 
-The slot name (`espn`, `yahoo1`, `yahoo2`) is the `--league` slug. Each
-upload is stored per week, and the newest week is always served at the
-stable link `https://ff.pmcd.dev/<slot>/preview/`. That's the link to share,
+`--league` is the league's public URL slug, not the slot name: `fh-fall-08`,
+`mcdonagh` and `bwdg` (lowercase name, dashes). Record it per slot in
+`fantasy-leagues.local.md` as `web_slug` and reuse it every week, because
+changing it starts a new archive. Each upload is stored per week, and the
+newest week is always served at the stable link
+`https://ff.pmcd.dev/<league>/preview/`. That's the link to share,
 and it doesn't change week to week. Past weeks stay at
-`/<slot>/preview/<season>/<week>/`. Re-running `ff-publish` for the same week
+`/<league>/preview/<season>/<week>/`, and `https://ff.pmcd.dev/<league>/`
+lists them all. Re-running `ff-publish` for the same week
 replaces that week's page. `ff-publish` reads `FF_WEB_TOKEN` (and optionally
 `FF_WEB_URL`) from `.env`; if it's missing, ask the user for it rather than
 skipping the upload. The page's `<title>` is what the site index shows, so
