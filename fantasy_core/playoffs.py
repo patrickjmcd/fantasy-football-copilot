@@ -25,7 +25,10 @@ average is PF / games, its spread is the league-typical 18% of that, and
 all-play and last-3 form are left out (shown as unknown).
 
 Seeding is by record, then points for (the default tiebreaker on both ESPN
-and Yahoo). With `points_spots: N`, the first `playoff_teams - N` spots go by
+and Yahoo). With `"tiebreaker": "head_to_head"` (Yahoo's "best regular
+season record vs opponent"), teams tied on record are ordered by their
+head-to-head win percentage against the other tied teams, then points for;
+that needs each team's `opponents` (same order as `scores`). With `points_spots: N`, the first `playoff_teams - N` spots go by
 record and the last N to the highest points for among everyone else (for
 example: top 5 by record, then the best-scoring remaining team is the 6
 seed). Byes always go to the top record seeds.
@@ -107,11 +110,25 @@ def _record_from(team: dict, others: dict[str, list[float]]) -> tuple[float, flo
     return w, l, t
 
 
-def seed_order(wins: dict[str, float], pf: dict[str, float], spots: int, points_spots: int = 0) -> list[str]:
-    """Every team in seed order: record (then points for) for the first
+def _h2h_pct(name: str, group: list[str], h2h: dict[tuple[str, str], float]) -> float:
+    w = sum(h2h.get((name, o), 0.0) for o in group if o != name)
+    l = sum(h2h.get((o, name), 0.0) for o in group if o != name)
+    return w / (w + l) if w + l else 0.5
+
+
+def seed_order(wins: dict[str, float], pf: dict[str, float], spots: int, points_spots: int = 0,
+               h2h: dict[tuple[str, str], float] | None = None) -> list[str]:
+    """Every team in seed order: record (then the tiebreaker) for the first
     `spots - points_spots` places, then the best points-for teams left over,
-    then everyone else by record."""
+    then everyone else by record. The tiebreaker is points for, or with `h2h`
+    (wins of a over b, keyed (a, b)) head-to-head among the tied teams first."""
     order = sorted(wins, key=lambda n: (wins[n], pf[n]), reverse=True)
+    if h2h is not None:
+        groups: dict[float, list[str]] = {}
+        for n in order:
+            groups.setdefault(wins[n], []).append(n)
+        order = [n for w in sorted(groups, reverse=True)
+                 for n in sorted(groups[w], key=lambda n: (_h2h_pct(n, groups[w], h2h), pf[n]), reverse=True)]
     if not points_spots:
         return order
     by_record = order[: spots - points_spots]
@@ -160,6 +177,24 @@ def playoff_odds(data: dict, sims: int = 20000, seed: int | None = None) -> list
         scores = {t["name"]: [float(s) for s in t["scores"]] for t in teams_in}
     names = list(scores)
     games = {n: len(s) for n, s in scores.items()}
+
+    tiebreaker = data.get("tiebreaker", "points_for")
+    if tiebreaker not in ("points_for", "head_to_head"):
+        raise ValueError(f"unknown tiebreaker {tiebreaker!r}")
+    base_h2h: dict[tuple[str, str], float] | None = None
+    if tiebreaker == "head_to_head":
+        if not have_scores or not all(t.get("opponents") for t in teams_in):
+            raise ValueError("head_to_head tiebreaker needs every team's scores and opponents")
+        base_h2h = {}
+        for t in teams_in:
+            n = t["name"]
+            for week, opp in enumerate(t["opponents"]):
+                # Each game is seen from both sides: credit only the winner's
+                # side (half each for a tie) so it counts once.
+                mine, theirs = scores[n][week], scores[opp][week]
+                if mine >= theirs:
+                    credit = 1.0 if mine > theirs else 0.5
+                    base_h2h[(n, opp)] = base_h2h.get((n, opp), 0.0) + credit
 
     all_scores = [s for ss in scores.values() for s in ss]
     if len(all_scores) < 2:
@@ -245,22 +280,21 @@ def playoff_odds(data: dict, sims: int = 20000, seed: int | None = None) -> list
     for _ in range(sims):
         wins = dict(base_wins)
         pf = {n: teams[n].points_for for n in names}
+        h2h = dict(base_h2h) if base_h2h is not None else None
         for a, b, w in remaining:
             sa = rng.gauss(teams[a].projected_mean, teams[a].sd)
             sb = rng.gauss(teams[b].projected_mean, teams[b].sd)
             if w is not None:  # already in base_wins; keep the scores consistent
                 if (w == a) != (sa > sb):
                     sa, sb = sb, sa
-                pf[a] += sa
-                pf[b] += sb
-                continue
+            else:
+                wins[a if sa > sb else b] += 1
             pf[a] += sa
             pf[b] += sb
-            if sa > sb:
-                wins[a] += 1
-            else:
-                wins[b] += 1
-        order = seed_order(wins, pf, spots, points_spots)
+            if h2h is not None:
+                pair = (a, b) if sa > sb else (b, a)
+                h2h[pair] = h2h.get(pair, 0.0) + 1
+        order = seed_order(wins, pf, spots, points_spots, h2h)
         for i, n in enumerate(order):
             seed_count[n][i] += 1
             seed_sum[n] += i + 1

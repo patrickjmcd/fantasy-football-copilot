@@ -105,3 +105,29 @@ def test_points_spot():
     assert {t.name: t for t in playoff_odds(live, sims=200, seed=1)}["D"].status == ""
     with pytest.raises(ValueError):
         playoff_odds(dict(live, points_spots=2), sims=10)  # byes=1 + 2 > 2 spots
+
+
+def test_head_to_head_tiebreaker():
+    from fantasy_core.playoffs import seed_order
+    wins = {"A": 7, "B": 7, "C": 5}
+    pf = {"A": 1500, "B": 1400, "C": 1600}
+    assert seed_order(wins, pf, 2) == ["A", "B", "C"]
+    assert seed_order(wins, pf, 2, h2h={("B", "A"): 2}) == ["B", "A", "C"]
+    # Three-way tie: head-to-head pct among the tied teams, then PF.
+    wins = {"A": 6, "B": 6, "C": 6}
+    h2h = {("C", "A"): 1, ("C", "B"): 1, ("A", "B"): 1}
+    assert seed_order(wins, {"A": 1, "B": 3, "C": 2}, 2, h2h=h2h) == ["C", "A", "B"]
+
+
+def test_head_to_head_needs_opponents_and_runs():
+    import pytest
+    from fantasy_core.playoffs import playoff_odds
+    base = {"playoff_teams": 1, "tiebreaker": "head_to_head", "remaining": [], "teams": [
+        {"name": "A", "scores": [100, 90], "opponents": ["B", "B"], "wins": 1, "losses": 1},
+        {"name": "B", "scores": [90, 120], "opponents": ["A", "A"], "wins": 1, "losses": 1},
+    ]}
+    # Split series 1-1: falls to points for (B 210 > A 190).
+    assert playoff_odds(base, sims=50, seed=1)[0].name == "B"
+    bad = {**base, "teams": [{k: v for k, v in t.items() if k != "opponents"} for t in base["teams"]]}
+    with pytest.raises(ValueError):
+        playoff_odds(bad, sims=10)
