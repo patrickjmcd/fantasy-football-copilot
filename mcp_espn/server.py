@@ -30,6 +30,8 @@ from fantasy_core.present import (
     format_weekly_recap,
 )
 
+from fantasy_core.playoffs import format_playoff_table, playoff_odds
+
 from . import client
 
 mcp = FastMCP("espn-fantasy-draft")
@@ -192,6 +194,23 @@ def league_lineup_report(week: int = 0, vulgar: bool = False) -> str:
     return format_league_lineup_report(
         target_week, entries, teams, manager_grades, transaction_grades, vulgar
     )
+
+
+@mcp.tool()
+def playoff_picture(sims: int = 20000) -> str:
+    """Playoff odds for every team in the league: record, points for, season
+    and last-3-week scoring average, all-play record, luck, strength of the
+    remaining schedule, projected final wins and seed, and the chance of
+    making the playoffs (and of a first-round bye) from a Monte Carlo of the
+    remaining regular season. Teams are seeded by record, then points for.
+
+    sims: number of simulated seasons (more is smoother, slower).
+    """
+    data = client.get_playoff_inputs()
+    odds = playoff_odds(data, sims=sims)
+    head = (f"Season {data['season']}, {data['weeks_played']} of {data['reg_season_weeks']} "
+            f"regular-season weeks played, {len(data['remaining'])} games left.\n\n")
+    return head + format_playoff_table(odds, data["playoff_teams"], data["byes"])
 
 
 def main() -> None:

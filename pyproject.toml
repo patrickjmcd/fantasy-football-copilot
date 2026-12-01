@@ -33,6 +33,7 @@ espn-draft-mcp = "mcp_espn.server:main"
 mock-draft-mcp = "mcp_mock.server:main"
 fantasy-web = "fantasy_web.server:main"
 ff-publish = "fantasy_web.publish:main"
+ff-playoff-odds = "fantasy_core.playoffs_cli:main"
 
 [build-system]
 requires = ["hatchling"]

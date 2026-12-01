@@ -207,6 +207,16 @@ Once connected, on draft night just ask Claude things like:
 > *"Best available RBs?"*
 > *"Show me the WR tiers."*
 
+## Playoff odds
+
+`ff-playoff-odds` scores every team's season (all-play record, luck,
+remaining strength of schedule) and simulates the rest of the regular season
+20,000 times for playoff and bye odds. `ff-playoff-odds --espn` pulls the
+ESPN league live; any other league goes in as JSON (format in
+`fantasy_core/playoffs.py`). The ESPN MCP server exposes the same table as
+`playoff_picture`, and the `fantasy-playoffs` skill turns it into "The
+Bubble Watch" page on the weekly pages server (`--kind playoffs`).
+
 ## Weekly pages web server (`fantasy_web`)
 
 The `fantasy-preview` and `fantasy-recap` skills write one HTML page per

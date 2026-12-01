@@ -476,3 +476,43 @@ def get_league_weekly_recaps(week: int | None = None) -> tuple[int, list[WeeklyR
             if recap:
                 recaps.append(recap)
     return target_week, recaps
+
+
+# ESPN brackets: a 6-team playoff gives the top 2 seeds a first-round bye;
+# 4- and 8-team brackets have none. Other sizes: assume none.
+_ESPN_BYES = {6: 2, 10: 6, 12: 4}
+
+
+def get_playoff_inputs() -> dict:
+    """Season-to-date scores and the remaining regular-season schedule, in
+    the shape `fantasy_core.playoffs.playoff_odds` takes."""
+    league = _connect()
+    s = league.settings
+    reg = s.reg_season_count
+    played = min(league.current_week - 1, reg)
+    teams, remaining, seen = [], [], set()
+    for t in league.teams:
+        teams.append({
+            "name": t.team_name.strip(),
+            "scores": [float(x) for x in t.scores[:played]],
+            "wins": t.wins, "losses": t.losses, "ties": t.ties,
+            "points_for": float(t.points_for),
+            "points_against": float(t.points_against),
+        })
+        for i in range(played, reg):
+            opp = t.schedule[i]
+            key = (i, frozenset((t.team_id, opp.team_id)))
+            if key not in seen:
+                seen.add(key)
+                remaining.append({"week": i + 1, "home": t.team_name.strip(), "away": opp.team_name.strip()})
+    return {
+        "platform": "espn",
+        "season": league.year,
+        "weeks_played": played,
+        "reg_season_weeks": reg,
+        "playoff_teams": s.playoff_team_count,
+        "byes": _ESPN_BYES.get(s.playoff_team_count, 0),
+        "tiebreak": s.playoff_seed_tie_rule,
+        "teams": teams,
+        "remaining": remaining,
+    }

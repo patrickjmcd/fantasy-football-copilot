@@ -5,7 +5,8 @@ Layout under the data directory:
     <league>/<kind>/<season>-w<week>.html      e.g. espn/preview/2026-w13.html
 
 `league` is a short slug such as `espn` or `yahoo1`, and `kind` is `preview`
-(The Morning Line) or `recap` (Roster Malpractice). The newest season/week
+(The Morning Line), `recap` (Roster Malpractice) or `playoffs` (The Bubble
+Watch). The newest season/week
 for a league+kind is its "latest" page.
 """
 
@@ -26,6 +27,7 @@ TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 KIND_LABELS = {
     "preview": "The Morning Line",
     "recap": "Roster Malpractice",
+    "playoffs": "The Bubble Watch",
 }
 
 MIN_SEASON, MAX_SEASON = 2000, 2100
