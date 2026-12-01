@@ -213,3 +213,42 @@ def test_inject_keeps_existing_preview_tags():
     own = b'<html><head><meta property="og:title" content="Mine"></head></html>'
     assert og.inject(own, og.tags(title="x", desc="", url="u", image="i")) == own
     assert og.inject(b"<p>no head</p>", "<meta>") == b"<p>no head</p>"
+
+
+SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
+
+def get_as(url, ua, headers=None):
+    r = urllib.request.Request(url, headers={"User-Agent": ua, **(headers or {})})
+    try:
+        with urllib.request.urlopen(r) as resp:
+            return resp.status, resp.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+def test_traffic_metrics(server):
+    base, _ = server
+    req(f"{base}/api/pages/fh/recap/2026/12", "PUT", page("W12"))
+    get_as(f"{base}/fh/recap/", SAFARI)
+    get_as(f"{base}/fh/recap/", SAFARI)
+    get_as(f"{base}/fh/recap/2026/12/", SAFARI)
+    get_as(f"{base}/fh/recap/", "facebookexternalhit/1.1 Facebot Twitterbot/1.0")
+    get_as(f"{base}/fh/recap/", "Mozilla/5.0 (Windows NT 6.1; WOW64) SkypeUriPreview Preview/0.5")
+    get_as(f"{base}/fh/recap/", "Mozilla/5.0 (compatible; Googlebot/2.1)")
+    get_as(f"{base}/fh/", SAFARI)
+    get_as(f"{base}/", SAFARI)
+    get_as(f"{base}/healthz", SAFARI)
+    get_as(f"{base}/nope/recap/", SAFARI)  # 404s aren't views
+    status, text = get_as(f"{base}/metrics", "Prometheus/3.0")
+    assert status == 200
+    assert 'ff_page_views_total{league="fh",kind="recap",season="2026",week="12",link="latest"} 2' in text
+    assert 'ff_page_views_total{league="fh",kind="recap",season="2026",week="12",link="archive"} 1' in text
+    assert 'ff_link_previews_total{league="fh",kind="recap",app="imessage"} 1' in text
+    assert 'ff_link_previews_total{league="fh",kind="recap",app="teams"} 1' in text
+    assert 'ff_site_views_total{page="home",league=""} 1' in text
+    assert 'ff_site_views_total{page="league",league="fh"} 1' in text
+    assert "ff_bot_requests_total 1" in text
+    # Not reachable through Cloudflare.
+    assert get_as(f"{base}/metrics", SAFARI, {"Cf-Connecting-Ip": "1.2.3.4"})[0] == 404
+    assert get_as(f"{base}/metrics", SAFARI, {"X-Forwarded-For": "1.2.3.4"})[0] == 404

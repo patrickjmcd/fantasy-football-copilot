@@ -17,6 +17,7 @@ Reads are public; writes need `Authorization: Bearer $FF_WEB_TOKEN`.
 Pages are served with Open Graph tags added (title, description, share card),
 so links unfurl in iMessage, Teams, Slack and the like.
     GET    /healthz
+    GET    /metrics                              traffic counters for Prometheus (in-cluster only)
 
 Stdlib only, so the container needs nothing beyond Python.
 """
@@ -36,6 +37,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
 from . import og
+from .metrics import Metrics
 from .store import KIND_LABELS, MAX_PAGE_BYTES, InvalidKey, Page, PageKey, PageStore
 from .theme import FONTS_HREF
 
@@ -68,6 +70,7 @@ class Handler(BaseHTTPRequestHandler):
     # Set by make_server().
     store: PageStore
     token: str | None
+    metrics: Metrics
 
     # --- plumbing ---------------------------------------------------------
 
@@ -141,25 +144,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self._text(HTTPStatus.OK, "User-agent: *\nDisallow: /")
             if seg == ["favicon.ico"]:
                 return self._static("icon.png")
+            if seg == ["metrics"]:
+                return self._metrics()
             if len(seg) == 2 and seg[0] == "static":
                 return self._static(seg[1])
             if seg == ["api", "pages"]:
                 return self._json(HTTPStatus.OK, [_page_json(p) for p in self.store.list()])
             if not seg:
+                self._count_site("home")
                 return self._html(HTTPStatus.OK, render_index(self.store.list(), self._base()))
             if seg[0] == "api":
                 return self._not_found()
             if len(seg) == 1:
                 pages = self.store.list(league=seg[0])
-                return self._html(HTTPStatus.OK, render_league(seg[0], pages, self._base())) if pages \
-                    else self._not_found()
+                if not pages:
+                    return self._not_found()
+                self._count_site("league", seg[0])
+                return self._html(HTTPStatus.OK, render_league(seg[0], pages, self._base()))
             if len(seg) == 2:
                 latest = self.store.latest(seg[0], seg[1])
                 if latest is None:
                     return self._not_found()
                 body = self.store.get(latest.key)
-                return self._html(HTTPStatus.OK, self._with_preview(body, latest.key, latest.key.latest_path)) \
-                    if body is not None else self._not_found()
+                if body is None:
+                    return self._not_found()
+                self._count_page(latest.key, "latest")
+                return self._html(HTTPStatus.OK, self._with_preview(body, latest.key, latest.key.latest_path))
             if len(seg) == 4 and CARD_RE.match(seg[3]):
                 key = PageKey.parse(*seg[:3], CARD_RE.match(seg[3])[1])
                 png = self.store.get_card(key)
@@ -168,10 +178,12 @@ class Handler(BaseHTTPRequestHandler):
             if len(seg) == 4:
                 key = PageKey.parse(*seg)
                 body = self.store.get(key)
+                if body is None:
+                    return self._not_found()
+                self._count_page(key, "archive")
                 # Past weeks rarely change; let browsers keep them briefly.
                 return self._html(HTTPStatus.OK, self._with_preview(body, key, key.archive_path),
-                                  cache="public, max-age=300") \
-                    if body is not None else self._not_found()
+                                  cache="public, max-age=300")
         except InvalidKey:
             pass
         self._not_found()
@@ -183,6 +195,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._not_found()
         self._send(HTTPStatus.OK, path.read_bytes(), STATIC_TYPES[m[1]],
                    {"Cache-Control": "public, max-age=86400"})
+
+    # --- traffic counters -------------------------------------------------
+
+    def _count_page(self, key: PageKey, link: str) -> None:
+        if self.command == "GET":
+            self.metrics.page(self.headers.get("User-Agent", ""), key.league, key.kind, key.season, key.week, link)
+
+    def _count_site(self, page: str, league: str = "") -> None:
+        if self.command == "GET":
+            self.metrics.site(self.headers.get("User-Agent", ""), page, league)
+
+    def _metrics(self) -> None:
+        # Only Prometheus, in the cluster: anything through Cloudflare or a
+        # proxy carries one of these, and gets the public 404.
+        if any(self.headers.get(h) for h in ("Cf-Connecting-Ip", "X-Forwarded-For", "X-Real-Ip")):
+            return self._not_found()
+        self._send(HTTPStatus.OK, self.metrics.render().encode(), "text/plain; version=0.0.4; charset=utf-8",
+                   {"Cache-Control": "no-store"})
 
     def _base(self) -> str:
         """Absolute origin for link-preview URLs (previews need absolute ones)."""
@@ -411,7 +441,7 @@ def render_league(league: str, pages: list[Page], base: str = "") -> str:
 
 def make_server(host: str, port: int, data_dir: str, token: str | None) -> ThreadingHTTPServer:
     store = PageStore(data_dir)
-    handler = type("BoundHandler", (Handler,), {"store": store, "token": token or None})
+    handler = type("BoundHandler", (Handler,), {"store": store, "token": token or None, "metrics": Metrics()})
     srv = ThreadingHTTPServer((host, port), handler)
     srv.daemon_threads = True
     return srv

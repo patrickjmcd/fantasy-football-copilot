@@ -249,6 +249,12 @@ description, and a share card). `ff-publish` renders each page's 1200x630
 card with headless Chrome (`FF_CHROME` to point at it) and uploads it next to
 the page; pages without a card use `static/og-card.png`.
 
+Traffic: `GET /metrics` (Prometheus text format, answered only inside the
+cluster) counts report views by people per league/report/week, link unfurls
+per chat app (a rough count of shares), site page views, and bot requests.
+Totals only: no IPs, cookies or visitor IDs. The Grafana dashboard lives in
+k8s-argo `core/grafana-assets/dashboards/fantasy-web.json`.
+
 Run it locally:
 
 ```bash
