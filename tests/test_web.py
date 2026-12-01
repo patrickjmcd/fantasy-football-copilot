@@ -80,7 +80,7 @@ def test_upload_and_read(server):
     assert status == 200 and b"W13" in body
 
     status, body, _ = req(f"{base}/", token=None)
-    assert status == 200 and b"/espn/preview/" in body and b"W13" in body
+    assert status == 200 and b"/espn/preview/" in body and b"Wk 13" in body
     status, body, _ = req(f"{base}/espn/", token=None)
     assert status == 200 and b"/espn/preview/2026/12/" in body
     status, body, _ = req(f"{base}/api/pages", token=None)
@@ -135,3 +135,25 @@ def test_publish_cli(server, tmp_path, monkeypatch, capsys):
     assert publish_main(["--delete", *args]) == 0
     monkeypatch.setenv("FF_WEB_TOKEN", "wrong")
     assert publish_main([str(f), *args]) == 1
+
+
+def test_static_css_and_meta(server):
+    base, _ = server
+    status, body, headers = req(f"{base}/static/ff.css?v=1", token=None)
+    assert status == 200 and headers["Content-Type"].startswith("text/css") and b".bc-table" in body
+    assert req(f"{base}/static/../store.py", token=None)[0] == 404
+    assert req(f"{base}/static/nope.css", token=None)[0] == 404
+    page_meta = (b'<!doctype html><html><head><title>W1</title>'
+                 b'<meta name="ff:league" content="FH Fall 08&#39;">'
+                 b'<meta name="ff:accent" content="#E4572E"></head><body></body></html>')
+    req(f"{base}/api/pages/fh/playoffs/2026/11", "PUT", page_meta)
+    legacy = b"<html><head><title>Old</title><style>:root{--accent: #b23a20;}</style></head></html>"
+    req(f"{base}/api/pages/old-league/recap/2026/1", "PUT", legacy)
+    status, body, _ = req(f"{base}/", token=None)
+    assert b"FH Fall 08&#x27;" in body and b"--accent:#e4572e" in body
+    assert b"--accent:#b23a20" in body and b"Old League" in body
+    status, body, _ = req(f"{base}/fh/", token=None)
+    assert status == 200 and b"The Bubble Watch" in body and CSS_MARK in body
+
+
+CSS_MARK = b"/static/ff.css?v="

@@ -23,6 +23,13 @@ from pathlib import Path
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 FILE_RE = re.compile(r"^(\d{4})-w(\d{2})\.html$")
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+# Optional page metadata the site index uses:
+#   <meta name="ff:league" content="FH Fall 08'">   league display name
+#   <meta name="ff:accent" content="#e4572e">      league color
+META_RE = re.compile(r'<meta\s+name="ff:(league|accent)"\s+content="([^"]*)"', re.IGNORECASE)
+# Older pages carry their color only as a CSS variable.
+ACCENT_CSS_RE = re.compile(r"--accent\s*:\s*(#[0-9a-fA-F]{6})\b")
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 KIND_LABELS = {
     "preview": "The Morning Line",
@@ -81,6 +88,8 @@ class Page:
     title: str
     updated: datetime
     size: int
+    league_name: str | None = None
+    accent: str | None = None
 
 
 class PageStore:
@@ -148,12 +157,15 @@ class PageStore:
                         st = f.stat()
                     except (InvalidKey, FileNotFoundError):
                         continue
+                    title, league_name, accent = _read_meta(f)
                     pages.append(
                         Page(
                             key=key,
-                            title=_read_title(f) or _default_title(key),
+                            title=title or _default_title(key),
                             updated=datetime.fromtimestamp(st.st_mtime, tz=timezone.utc),
                             size=st.st_size,
+                            league_name=league_name,
+                            accent=accent,
                         )
                     )
         pages.sort(key=lambda p: (p.key.league, p.key.kind, -p.key.season, -p.key.week))
@@ -169,14 +181,19 @@ def _default_title(key: PageKey) -> str:
     return f"{label} — {key.league} — {key.season} week {key.week}"
 
 
-def _read_title(path: Path) -> str | None:
+def _read_meta(path: Path) -> tuple[str | None, str | None, str | None]:
+    """(title, league display name, accent color) from a page's <head>."""
     try:
         with path.open("rb") as f:
             head = f.read(64 * 1024).decode("utf-8", errors="replace")
     except OSError:
-        return None
+        return None, None, None
     m = TITLE_RE.search(head)
-    if not m:
-        return None
-    title = " ".join(html.unescape(m[1]).split())
-    return title or None
+    title = " ".join(html.unescape(m[1]).split()) if m else None
+    meta = {k.lower(): html.unescape(v).strip() for k, v in META_RE.findall(head)}
+    league_name = meta.get("league") or None
+    accent = meta.get("accent")
+    if not (accent and HEX_RE.match(accent)):
+        css = ACCENT_CSS_RE.search(head)
+        accent = css[1] if css else None
+    return title or None, league_name, accent.lower() if accent else None

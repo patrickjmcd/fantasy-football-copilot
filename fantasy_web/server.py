@@ -1,4 +1,5 @@
-"""HTTP server for the weekly fantasy pages (The Morning Line, Roster Malpractice).
+"""HTTP server for the weekly fantasy pages (The Morning Line, Roster Malpractice,
+The Bubble Watch).
 
 Reads are public; writes need `Authorization: Bearer $FF_WEB_TOKEN`.
 
@@ -6,6 +7,7 @@ Reads are public; writes need `Authorization: Bearer $FF_WEB_TOKEN`.
     GET    /<league>/                            that league's editions and archive
     GET    /<league>/<kind>/                     newest page (stable link to share)
     GET    /<league>/<kind>/<season>/<week>/     a specific week
+    GET    /static/<file>.css                    the shared broadcast theme (ff.css)
     GET    /api/pages                            JSON list of all pages
     PUT    /api/pages/<league>/<kind>/<season>/<week>   upload HTML (body)
     DELETE /api/pages/<league>/<kind>/<season>/<week>
@@ -21,14 +23,24 @@ import html
 import json
 import logging
 import os
+import re
 import sys
 from http import HTTPStatus
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
 from .store import KIND_LABELS, MAX_PAGE_BYTES, InvalidKey, Page, PageKey, PageStore
+from .theme import FONTS_HREF
 
 log = logging.getLogger("fantasy_web")
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.css$")
+# Bump when ff.css changes so browsers drop their cached copy.
+CSS_VERSION = "1"
+CSS_HREF = f"/static/ff.css?v={CSS_VERSION}"
+DEFAULT_ACCENT = "#4c9aff"
 
 COMMON_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -88,8 +100,10 @@ class Handler(BaseHTTPRequestHandler):
                    {"Cache-Control": "no-store"})
 
     def _not_found(self) -> None:
-        self._html(HTTPStatus.NOT_FOUND, _layout("Not found", "<p>No page here.</p>"
-                                                 '<p><a href="/">Back to the index</a></p>'))
+        self._html(HTTPStatus.NOT_FOUND, _layout(
+            "Not found",
+            '<header class="bc-hero"><p class="bc-kicker">404</p><h1 class="bc-title">Flag on the play</h1>'
+            '<p class="bc-sub">No page here. <a href="/">Back to the studio</a>.</p></header>'))
 
     def _segments(self) -> list[str]:
         path = urlsplit(self.path).path
@@ -116,6 +130,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._text(HTTPStatus.OK, "ok")
             if seg == ["robots.txt"]:
                 return self._text(HTTPStatus.OK, "User-agent: *\nDisallow: /")
+            if len(seg) == 2 and seg[0] == "static":
+                return self._static(seg[1])
             if seg == ["api", "pages"]:
                 return self._json(HTTPStatus.OK, [_page_json(p) for p in self.store.list()])
             if not seg:
@@ -141,6 +157,13 @@ class Handler(BaseHTTPRequestHandler):
         except InvalidKey:
             pass
         self._not_found()
+
+    def _static(self, name: str) -> None:
+        path = STATIC_DIR / name
+        if not STATIC_RE.match(name) or not path.is_file():
+            return self._not_found()
+        self._send(HTTPStatus.OK, path.read_bytes(), "text/css; charset=utf-8",
+                   {"Cache-Control": "public, max-age=86400"})
 
     # --- writes -----------------------------------------------------------
 
@@ -217,7 +240,8 @@ def _esc(s: object) -> str:
     return html.escape(str(s), quote=True)
 
 
-def _layout(title: str, body: str) -> str:
+def _layout(title: str, body: str, accent: str = DEFAULT_ACCENT, crumb: str = "") -> str:
+    crumb_html = f'<span class="bc-crumb">{crumb}</span>' if crumb else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -225,27 +249,18 @@ def _layout(title: str, body: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>{_esc(title)}</title>
-<style>
-  :root {{ color-scheme: light dark; --bg:#f4f1ea; --fg:#1d1b18; --muted:#6b655c; --rule:#cfc7b8; --accent:#a3361f; }}
-  @media (prefers-color-scheme: dark) {{ :root {{ --bg:#16140f; --fg:#ece6da; --muted:#9a9284; --rule:#3a352c; --accent:#e0714f; }} }}
-  * {{ box-sizing: border-box; }}
-  body {{ margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 Georgia, "Source Serif 4", serif; }}
-  main {{ max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }}
-  h1 {{ font-size: 2rem; letter-spacing: .02em; margin: 0 0 4px; }}
-  h2 {{ font-size: 1.25rem; margin: 32px 0 8px; border-bottom: 2px solid var(--fg); padding-bottom: 4px; }}
-  .sub {{ color: var(--muted); margin: 0 0 24px; font-family: ui-monospace, "JetBrains Mono", monospace; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }}
-  a {{ color: var(--accent); }}
-  ul {{ list-style: none; padding: 0; margin: 0; }}
-  li {{ padding: 10px 0; border-bottom: 1px solid var(--rule); display: flex; gap: 12px; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }}
-  .meta {{ color: var(--muted); font-family: ui-monospace, "JetBrains Mono", monospace; font-size: .75rem; white-space: nowrap; }}
-  .kind {{ font-family: ui-monospace, "JetBrains Mono", monospace; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display:block; }}
-  details {{ margin-top: 12px; }}
-  summary {{ cursor: pointer; color: var(--muted); font-size: .9rem; }}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{FONTS_HREF}">
+<link rel="stylesheet" href="{CSS_HREF}">
 </head>
-<body><main>
+<body style="--accent:{_esc(accent)}">
+<div class="bc-wrap">
+<nav class="bc-top"><a class="bc-bug" href="/">FF.PMCD.DEV</a>{crumb_html}</nav>
 {body}
-</main></body>
+<footer class="bc-foot">League pages for the managers who are in them. Not indexed by search engines.</footer>
+</div>
+</body>
 </html>
 """
 
@@ -266,50 +281,65 @@ def _kind_order(kind: str) -> tuple[int, str]:
     return (order.index(kind) if kind in order else len(order), kind)
 
 
-def _league_section(league: str, kinds: dict[str, list[Page]], heading: bool) -> str:
-    parts = []
-    if heading:
-        parts.append(f'<h2><a href="/{_esc(league)}/">{_esc(league)}</a></h2>')
-    parts.append("<ul>")
+def _league_info(kinds: dict[str, list[Page]], league: str) -> tuple[str, str]:
+    """(display name, accent) from the league's newest pages that say."""
+    newest = sorted((p for ps in kinds.values() for p in ps), key=lambda p: p.updated, reverse=True)
+    name = next((p.league_name for p in newest if p.league_name), None)
+    accent = next((p.accent for p in newest if p.accent), None)
+    return name or league.replace("-", " ").title(), accent or DEFAULT_ACCENT
+
+
+def _league_card(league: str, kinds: dict[str, list[Page]], heading: bool = True) -> str:
+    name, accent = _league_info(kinds, league)
+    weeks = sum(len(v) for v in kinds.values())
+    rows = []
     for kind in sorted(kinds, key=_kind_order):
         latest = kinds[kind][0]
-        parts.append(
-            f'<li><span><span class="kind">{_esc(_kind_label(kind))} · latest</span>'
-            f'<a href="{_esc(latest.key.latest_path)}">{_esc(latest.title)}</a></span>'
-            f'<span class="meta">{latest.key.season} wk {latest.key.week}</span></li>'
+        rows.append(
+            f'<li><a href="{_esc(latest.key.latest_path)}"><span class="k">{_esc(_kind_label(kind))}</span>'
+            f'<span class="w">{latest.key.season} &middot; Wk {latest.key.week}</span>'
+            f'<span class="go" aria-hidden="true">&rsaquo;</span></a></li>'
         )
-    parts.append("</ul>")
-    return "\n".join(parts)
+    head = (f'<a href="/{_esc(league)}/"><h2>{_esc(name)}</h2></a>' if heading else f"<h2>{_esc(name)}</h2>")
+    return (
+        f'<section class="bc-league" style="--accent:{_esc(accent)}">'
+        f'<div class="head">{head}<div class="sub">{len(kinds)} report{"s" if len(kinds) != 1 else ""}'
+        f' &middot; {weeks} editions</div></div>'
+        f'<ul>{"".join(rows)}</ul></section>'
+    )
 
 
 def render_index(pages: list[Page]) -> str:
     grouped = _group(pages)
+    hero = ('<header class="bc-hero"><p class="bc-kicker">Fantasy Football</p>'
+            '<h1 class="bc-title">The <span class="hl">Studio</span></h1>'
+            '<p class="bc-sub">Weekly previews, recaps and playoff odds for every league. '
+            'The top link in each league is always the newest edition.</p></header>')
     if not grouped:
-        body = "<h1>Fantasy Pages</h1><p class=\"sub\">Nothing published yet.</p>"
-    else:
-        body = "<h1>Fantasy Pages</h1><p class=\"sub\">Weekly previews and recaps</p>" + "\n".join(
-            _league_section(league, kinds, heading=True) for league, kinds in grouped.items()
-        )
-    return _layout("Fantasy Pages", body)
+        return _layout("Fantasy Pages", hero + "<p>Nothing published yet.</p>")
+    cards = "".join(_league_card(league, kinds) for league, kinds in grouped.items())
+    return _layout("Fantasy Pages", f'{hero}<div class="bc-leagues">{cards}</div>')
 
 
 def render_league(league: str, pages: list[Page]) -> str:
     kinds = _group(pages).get(league, {})
+    name, accent = _league_info(kinds, league)
     parts = [
-        f"<h1>{_esc(league)}</h1>",
-        '<p class="sub"><a href="/">All leagues</a></p>',
-        _league_section(league, kinds, heading=False),
+        f'<header class="bc-hero"><p class="bc-kicker">League</p><h1 class="bc-title">{_esc(name)}</h1></header>',
+        '<div class="bc-section"><h2>Latest</h2></div>',
+        f'<div class="bc-leagues">{_league_card(league, kinds, heading=False)}</div>',
     ]
     for kind in sorted(kinds, key=_kind_order):
-        parts.append(f"<h2>{_esc(_kind_label(kind))} archive</h2><ul>")
+        parts.append(f'<div class="bc-section"><h2>{_esc(_kind_label(kind))}</h2>'
+                     f'<span class="note">{len(kinds[kind])} editions</span></div><ul class="bc-list">')
         for p in kinds[kind]:
             parts.append(
-                f'<li><a href="{_esc(p.key.archive_path)}">{_esc(p.title)}</a>'
-                f'<span class="meta">{p.key.season} wk {p.key.week} · '
-                f'updated {p.updated:%Y-%m-%d}</span></li>'
+                f'<li><span class="wk">Wk {p.key.week}</span>'
+                f'<a href="{_esc(p.key.archive_path)}">{_esc(p.title)}</a>'
+                f'<span class="meta">{p.key.season} &middot; updated {p.updated:%b %-d}</span></li>'
             )
         parts.append("</ul>")
-    return _layout(f"{league} — Fantasy Pages", "\n".join(parts))
+    return _layout(f"{name} — Fantasy Pages", "\n".join(parts), accent, crumb=_esc(name))
 
 
 # --- entry point -------------------------------------------------------------

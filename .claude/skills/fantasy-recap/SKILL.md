@@ -156,10 +156,26 @@ Load browser tools if deferred (same set as `fantasy-preview`).
 
 ## Step 3 — Build and publish the page
 
-Same "Roster Malpractice" visual system as the existing ESPN edition (dark
-newsprint/docket aesthetic, Special Elite + Source Serif 4 + JetBrains Mono),
-same per-league accent colors as `fantasy-preview` uses for that league, for
-visual continuity between a league's preview and recap editions.
+**Look: the broadcast theme**, shared by all three reports (this one, The Morning Line and The Bubble Watch)
+and the site itself. Build the page with `fantasy_web.theme`:
+`page_head(title, league_name, accent)` writes the whole `<head>` (the
+`ff:league` / `ff:accent` meta tags the site index reads, the Barlow
+fonts and `fantasy_web/static/ff.css` inlined, so the archived edition keeps
+its look) and opens `<div class="bc-wrap">`; `top_bar(slug, league_name,
+label)` is the network bug; `page_foot(footer_html)` closes the page. Use
+the theme's components rather than new CSS (they're listed at the top of
+`ff.css`; `fantasy_web/bubble.py` shows them all in use):
+`.bc-hero` (kicker, title with one `.hl` word, sub, `.bc-meta` chips) for
+the masthead; `.bc-lower` (tab + headline + paragraph) for the banner;
+`.bc-ticker` for quick facts; `.bc-section` headers; `.bc-tiles` for headline
+numbers; `table.bc-table` in `.bc-table-wrap` (`.rank`, `.team`, `.num`,
+`.big`; add `.wide` / `.xwide` to columns that can hide on phones; `.bar`
+for one-hue magnitude bars); `.bc-chip` (`good`, `info`, `warn`, `bad`,
+`mute`, `gold`; always with text, never colour alone); `.bc-cards` /
+`.bc-card` for per-team or per-matchup cards and `.bc-matchups` /
+`.bc-matchup` for head-to-head pairs. League accents: fh-fall-08 `#e4572e`,
+bwdg-boolean-brigade `#19b5a5`, mcdonagh-football-league `#8b5cf6` (keep
+them the same every week).
 
 Sections — **same structure for Yahoo and ESPN now**, matching the existing
 "Roster Malpractice" page:
@@ -206,15 +222,11 @@ design guidance if available). Publish with `ff-publish --kind recap` so each
 league's recap link (`https://ff.pmcd.dev/<league>/recap/`) stays stable week
 over week, then give the user the `latest` link it prints.
 
-**Mobile sizing, learned the hard way**: keep `table.docket`'s `min-width`
-around 480px, not 560–640px — real phones run 360–430px wide, and anything
-higher forces horizontal scrolling on the docket/standings tables that are
-the core of this report. Shorten the "Left on bench" header to "Bench" in
-the `<th>`. Add `@media (max-width:480px){ table.docket th, table.docket
-td{padding:7px 8px; font-size:.78rem} .stat-chip{font-size:.66rem} }`, and
-make sure the `@media (max-width:520px){ .case-top{flex-direction:
-column-reverse} .stamp{align-self:flex-end} }` block is present (it's easy
-to drop when spinning up a new league's file from an existing one).
+**Mobile**: the theme handles phones (it hides `.wide` columns under 640px
+and `.xwide` under 420px, wraps long team names, and stacks the cards), so
+put season-detail columns in `.wide`/`.xwide` and keep each table to about
+six visible columns. Preview at 375px wide in the browser pane before
+publishing: no page-level horizontal scroll.
 
 ## Tone calibration reminder
 

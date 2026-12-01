@@ -176,13 +176,26 @@ Load browser tools if deferred: `ToolSearch`
 
 ## Step 3 — Build and publish the page
 
-Reuse the established "Morning Line" visual system across all three editions
-for series identity (same fonts: Special Elite display, Source Serif 4 body,
-JetBrains Mono data/labels; same dark-first noir-newsprint palette structure)
-but give each league its own accent color so they're visually distinct at a
-glance — accent colors per league are listed in `fantasy-leagues.local.md`
-(fh-fall-08: rust-red, bwdg-boolean-brigade: teal-green, mcdonagh-football-league: purple as of this writing). Keep
-each league's accent consistent week to week.
+**Look: the broadcast theme**, shared by all three reports (this one, Roster Malpractice and The Bubble Watch)
+and the site itself. Build the page with `fantasy_web.theme`:
+`page_head(title, league_name, accent)` writes the whole `<head>` (the
+`ff:league` / `ff:accent` meta tags the site index reads, the Barlow
+fonts and `fantasy_web/static/ff.css` inlined, so the archived edition keeps
+its look) and opens `<div class="bc-wrap">`; `top_bar(slug, league_name,
+label)` is the network bug; `page_foot(footer_html)` closes the page. Use
+the theme's components rather than new CSS (they're listed at the top of
+`ff.css`; `fantasy_web/bubble.py` shows them all in use):
+`.bc-hero` (kicker, title with one `.hl` word, sub, `.bc-meta` chips) for
+the masthead; `.bc-lower` (tab + headline + paragraph) for the banner;
+`.bc-ticker` for quick facts; `.bc-section` headers; `.bc-tiles` for headline
+numbers; `table.bc-table` in `.bc-table-wrap` (`.rank`, `.team`, `.num`,
+`.big`; add `.wide` / `.xwide` to columns that can hide on phones; `.bar`
+for one-hue magnitude bars); `.bc-chip` (`good`, `info`, `warn`, `bad`,
+`mute`, `gold`; always with text, never colour alone); `.bc-cards` /
+`.bc-card` for per-team or per-matchup cards and `.bc-matchups` /
+`.bc-matchup` for head-to-head pairs. League accents: fh-fall-08 `#e4572e`,
+bwdg-boolean-brigade `#19b5a5`, mcdonagh-football-league `#8b5cf6` (keep
+them the same every week).
 
 Sections, in order:
 1. Masthead (title + league name/week/team-count meta).
@@ -237,15 +250,11 @@ These are plain static HTML pages: no artifact runtime or capabilities. The
 `artifact-design` skill is still useful as general design guidance if it's
 available, but nothing here needs the Artifact tool.
 
-**Mobile sizing, learned the hard way**: don't give `table.line` / `table.wire`
-a `min-width` above ~420–480px — anything higher (600–640px, which is what
-these tables shipped with originally) forces horizontal scrolling on every
-real phone, since actual phone viewports run 360–430px. Keep `min-width` in
-that 420–480px range, add `word-break:break-word` on the `td`/`th` rule (long
-unspaced team/manager names otherwise blow out the cell), and add a
-`@media (max-width:480px){ table.line th, table.line td, table.wire th,
-table.wire td{padding:7px 8px; font-size:.78rem} }` block so the table itself
-shrinks rather than relying purely on the horizontal-scroll wrapper.
+**Mobile**: the theme handles phones (it hides `.wide` columns under 640px
+and `.xwide` under 420px, wraps long team names, and stacks the cards), so
+put season-detail columns in `.wide`/`.xwide` and keep each table to about
+six visible columns. Preview at 375px wide in the browser pane before
+publishing: no page-level horizontal scroll.
 
 Publish each file with `ff-publish` (see Publishing above) so the link stays
 the same every week, then give the user the `latest` link it prints.
