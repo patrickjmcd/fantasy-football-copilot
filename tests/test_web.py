@@ -252,3 +252,35 @@ def test_traffic_metrics(server):
     # Not reachable through Cloudflare.
     assert get_as(f"{base}/metrics", SAFARI, {"Cf-Connecting-Ip": "1.2.3.4"})[0] == 404
     assert get_as(f"{base}/metrics", SAFARI, {"X-Forwarded-For": "1.2.3.4"})[0] == 404
+
+
+def test_public_privacy_and_lan_only_uploads(server):
+    base, _ = server
+    cf = {"Cf-Connecting-Ip": "203.0.113.9"}
+
+    def via(url, method="GET", data=None, token=TOKEN, headers=None):
+        r = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+        if token:
+            r.add_header("Authorization", f"Bearer {token}")
+        try:
+            with urllib.request.urlopen(r) as resp:
+                return resp.status, resp.read(), dict(resp.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(), dict(e.headers)
+
+    assert req(f"{base}/api/pages/secretleague/recap/2026/3", "PUT", page("Hidden"))[0] == 201
+    # Through Cloudflare: no league list on the home page or the API, but the
+    # league's own links still work.
+    status, body, headers = via(f"{base}/", headers=cf, token=None)
+    assert status == 200 and b"secretleague" not in body and b"Use the link from your league" in body
+    assert headers["Strict-Transport-Security"].startswith("max-age=")
+    assert via(f"{base}/api/pages", headers=cf, token=None)[0] == 401
+    assert via(f"{base}/api/pages", headers=cf)[0] == 200
+    assert b"Hidden" in via(f"{base}/secretleague/recap/", headers=cf, token=None)[1]
+    assert via(f"{base}/secretleague/", headers=cf, token=None)[0] == 200
+    # Uploads and deletes through Cloudflare are refused even with the token.
+    assert via(f"{base}/api/pages/secretleague/recap/2026/4", "PUT", page("x"), headers=cf)[0] == 403
+    assert via(f"{base}/api/pages/secretleague/recap/2026/3", "DELETE", headers=cf)[0] == 403
+    # On the LAN, everything is listed.
+    assert b"secretleague" in req(f"{base}/", token=None)[1]
+    assert req(f"{base}/api/pages", token=None)[0] == 200

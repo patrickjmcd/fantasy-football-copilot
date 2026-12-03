@@ -59,6 +59,7 @@ COMMON_HEADERS = {
     # League pages name real people; keep them out of search engines.
     "X-Robots-Tag": "noindex, nofollow",
     "Content-Security-Policy": "frame-ancestors 'self'",
+    "Strict-Transport-Security": "max-age=31536000",
 }
 
 
@@ -121,6 +122,14 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         return [unquote(s) for s in path.split("/") if s]
 
+    def _via_cloudflare(self) -> bool:
+        """True for requests that came in from the internet (Cloudflare Tunnel).
+
+        Cloudflare sets Cf-Connecting-Ip on every request it forwards and the pod
+        has no other public way in, so its absence means the LAN or the cluster.
+        """
+        return bool(self.headers.get("Cf-Connecting-Ip"))
+
     def _authorized(self) -> bool:
         if not self.token:
             return False
@@ -149,10 +158,16 @@ class Handler(BaseHTTPRequestHandler):
             if len(seg) == 2 and seg[0] == "static":
                 return self._static(seg[1])
             if seg == ["api", "pages"]:
+                # The full list would name every league: LAN or token only.
+                if self._via_cloudflare() and not self._authorized():
+                    return self._json(HTTPStatus.UNAUTHORIZED, {"error": "bearer token required"})
                 return self._json(HTTPStatus.OK, [_page_json(p) for p in self.store.list()])
             if not seg:
                 self._count_site("home")
-                return self._html(HTTPStatus.OK, render_index(self.store.list(), self._base()))
+                # Public visitors don't get the league list: leagues are reached by
+                # the links shared in each league. The LAN host shows everything.
+                pages = [] if self._via_cloudflare() else self.store.list()
+                return self._html(HTTPStatus.OK, render_index(pages, self._base(), public=self._via_cloudflare()))
             if seg[0] == "api":
                 return self._not_found()
             if len(seg) == 1:
@@ -242,6 +257,11 @@ class Handler(BaseHTTPRequestHandler):
         if len(seg) != 6 or seg[0] != "api" or seg[1] not in kinds:
             self._json(HTTPStatus.NOT_FOUND, {"error": "use /api/pages/<league>/<kind>/<season>/<week>"
                                                        " (or /api/cards/... to PUT a share card)"})
+            return None
+        if self._via_cloudflare():
+            # Uploads only from the LAN (ff.x.pmcd.io): a leaked token is useless
+            # from the internet.
+            self._json(HTTPStatus.FORBIDDEN, {"error": "uploads are LAN-only; publish to the internal host"})
             return None
         if not self._authorized():
             self._json(HTTPStatus.UNAUTHORIZED if self.token else HTTPStatus.FORBIDDEN,
@@ -402,12 +422,16 @@ def _league_card(league: str, kinds: dict[str, list[Page]], heading: bool = True
     )
 
 
-def render_index(pages: list[Page], base: str = "") -> str:
+def render_index(pages: list[Page], base: str = "", public: bool = False) -> str:
     grouped = _group(pages)
     hero = ('<header class="bc-hero"><p class="bc-kicker">Fantasy Football</p>'
             '<h1 class="bc-title">The <span class="hl">Studio</span></h1>'
             '<p class="bc-sub">Weekly previews, recaps and playoff odds for every league. '
             'The top link in each league is always the newest edition.</p></header>')
+    if public:
+        hero = hero.replace("for every league. The top link in each league is always the newest edition.",
+                            "for a few private leagues. Use the link from your league.")
+        return _layout("Fantasy Pages", hero, base=base, desc="Weekly previews, recaps and playoff odds.")
     if not grouped:
         return _layout("Fantasy Pages", hero + "<p>Nothing published yet.</p>")
     cards = "".join(_league_card(league, kinds) for league, kinds in grouped.items())

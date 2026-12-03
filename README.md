@@ -221,23 +221,28 @@ Bubble Watch" page on the weekly pages server (`--kind playoffs`).
 
 The `fantasy-preview` and `fantasy-recap` skills write one HTML page per
 league per week. `fantasy_web` serves them (stdlib Python, no dependencies),
-deployed on the homelab at <https://ff.pmcd.dev> via k8s-argo `apps/fantasy-web`.
+deployed on the homelab at <https://ff.pmcd.dev> (public, through Cloudflare
+Tunnel) and <https://ff.x.pmcd.io> (LAN only) via k8s-argo `apps/fantasy-web`.
 
 | Route | |
 |---|---|
-| `GET /` | index of every league and its latest pages |
+| `GET /` | index of every league and its latest pages (LAN only; the public home page lists none) |
 | `GET /<league>/` | that league's editions and full archive |
 | `GET /<league>/<kind>/` | newest page — the stable link to share |
 | `GET /<league>/<kind>/<season>/<week>/` | a specific week |
-| `GET /api/pages` | JSON list |
-| `PUT` / `DELETE /api/pages/<league>/<kind>/<season>/<week>` | upload (HTML body) / remove; needs `Authorization: Bearer $FF_WEB_TOKEN` |
+| `GET /api/pages` | JSON list (LAN, or with the token) |
+| `PUT` / `DELETE /api/pages/<league>/<kind>/<season>/<week>` | upload (HTML body) / remove; needs `Authorization: Bearer $FF_WEB_TOKEN`, from the LAN only |
 
 `kind` is `preview` (The Morning Line) or `recap` (Roster Malpractice). Reads
-are public (with `noindex`); writes need the token, and with no token set the
-server is read-only. Pages are stored under `DATA_DIR` as
+are public (with `noindex`), but the public site doesn't list the leagues:
+people get to a league through the links shared in it. Writes need the token
+and must come from the LAN: anything through Cloudflare (it carries
+`Cf-Connecting-Ip`) gets a 403, so a leaked token can't be used from the
+internet. With no token set the server is read-only. Pages are stored under `DATA_DIR` as
 `<league>/<kind>/<season>-w<week>.html`.
 
-Publish from this repo (reads `FF_WEB_TOKEN` from `.env`):
+Publish from this repo, on the LAN (reads `FF_WEB_TOKEN` from `.env`; uploads to
+`ff.x.pmcd.io` and prints the public `ff.pmcd.dev` links):
 
 ```bash
 .venv/bin/ff-publish pages/fh-fall-08/preview.html --league fh-fall-08 --kind preview --season 2026 --week 13

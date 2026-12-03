@@ -7,8 +7,10 @@ After the page, it renders the page's share card (the image link previews
 show) with headless Chrome and uploads it; --no-card skips that, and without
 Chrome the site's default card is used.
 
-Reads FF_WEB_URL (default https://ff.pmcd.dev) and FF_WEB_TOKEN from the
-environment or this repo's .env.
+Reads FF_WEB_URL and FF_WEB_TOKEN from the environment or this repo's .env.
+Uploads go to the LAN-only host (default https://ff.x.pmcd.io): the server
+refuses uploads that come in through Cloudflare. The links it prints use the
+public host (FF_PUBLIC_URL, default https://ff.pmcd.dev), the ones to share.
 """
 
 from __future__ import annotations
@@ -21,7 +23,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-DEFAULT_URL = "https://ff.pmcd.dev"
+DEFAULT_URL = "https://ff.x.pmcd.io"  # LAN only; uploads through Cloudflare are refused
+PUBLIC_URL = "https://ff.pmcd.dev"
 
 
 def _load_dotenv() -> None:
@@ -47,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _load_dotenv()
     base = (args.url or os.environ.get("FF_WEB_URL") or DEFAULT_URL).rstrip("/")
+    public = (os.environ.get("FF_PUBLIC_URL") or (PUBLIC_URL if base == DEFAULT_URL else base)).rstrip("/")
     token = os.environ.get("FF_WEB_TOKEN")
     if not token:
         print("FF_WEB_TOKEN is not set (environment or .env)", file=sys.stderr)
@@ -69,13 +73,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.delete:
-        print(f"deleted {base}{result.get('deleted', '')}")
+        print(f"deleted {public}{result.get('deleted', '')}")
     else:
-        print(f"week:   {base}{result['path']}")
-        print(f"latest: {base}{result['latest_path']}"
+        print(f"week:   {public}{result['path']}")
+        print(f"latest: {public}{result['latest_path']}"
               + ("" if result.get("is_latest") else "  (a newer week is still the latest)"))
         if not args.no_card:
-            _publish_card(data, args, base, token)
+            _publish_card(data, args, base, token, public)
     return 0
 
 
@@ -90,7 +94,7 @@ def _send(req: urllib.request.Request, base: str) -> dict | None:
     return None
 
 
-def _publish_card(page: bytes, args: argparse.Namespace, base: str, token: str) -> None:
+def _publish_card(page: bytes, args: argparse.Namespace, base: str, token: str, public: str) -> None:
     from .og import render_card
 
     png = render_card(page.decode("utf-8", "replace"), args.kind, args.season, args.week)
@@ -104,7 +108,7 @@ def _publish_card(page: bytes, args: argparse.Namespace, base: str, token: str) 
     req.add_header("User-Agent", "ff-publish")
     result = _send(req, base)
     if result:
-        print(f"card:   {base}{result['card']}")
+        print(f"card:   {public}{result['card']}")
 
 
 if __name__ == "__main__":
